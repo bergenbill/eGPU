@@ -27,7 +27,7 @@ export class UI {
     this.noteK = 0;
     this.noteHold = 0;
     this.beat = 0;
-    this.paperT = 0;
+    this.paperAt = 0;
     this.bindButtons();
     this.buildHelp();
   }
@@ -40,14 +40,23 @@ export class UI {
   show(name) {
     for (const el of document.querySelectorAll('.screen')) el.classList.remove('show');
     if (name) $('screen-' + name).classList.add('show');
+    if (!name || name === 'title') this.screenStack.length = 0;
     this.current = name;
   }
   overlay(name) {
+    if (this.current === name) return;
     this.screenStack.push(this.current);
     this.show(name);
   }
+  // Close whatever sheet is open and go back to where it was opened from: the title, the pause menu, or the game.
   back() {
-    this.show(this.screenStack.pop() || null);
+    const to = this.screenStack.pop() || null;
+    this.show(to);
+    if (!to && this.g.mode !== 'title' && !this.g.ended && !this.bookOpen && !this.paperOpen) this.g.paused = false;
+  }
+  // Sheets that Esc, or a click beside them, will always put away.
+  get sheetOpen() {
+    return ['help', 'settings', 'collection'].includes(this.current);
   }
 
   bindButtons() {
@@ -81,7 +90,12 @@ export class UI {
       } else if (acts[act]) acts[act]();
     });
     $('fortune').addEventListener('click', () => this.closeFortune());
+    $('paper').addEventListener('click', () => this.paperT > 0.8 && this.closePaper());
+    for (const el of document.querySelectorAll('.screen')) el.addEventListener('click', (e) => {
+      if (e.target === el && this.sheetOpen) this.back();
+    });
     $('book').addEventListener('click', (e) => {
+      if (e.target.id === 'book') return this.toggleBook(false);
       const t = e.target.closest('[data-page]');
       if (t) {
         this.bookPage = t.dataset.page;
@@ -166,7 +180,6 @@ export class UI {
       <p><b>Bad moods.</b> Everybody starts the day happy. Each new thing you do to them makes it worse; the same thing twice barely counts. Get someone all the way down and they lose it completely.</p>
       <p><b>Wet floors.</b> Puddles, presents, fish, cans and marbles all do the same job: put them where people walk.</p>
       <p><b>Home</b> is the nest in the bamboo, far south-west. Nobody will follow you in, and anything you leave there is yours.</p></div>`;
-    $('controlsOverlay').innerHTML = html;
   }
 
   buildCollection() {
@@ -470,8 +483,11 @@ export class UI {
   get drainOpen() {
     return !$('drainMenu').classList.contains('hidden');
   }
-  toggleControls() {
-    $('controlsOverlay').classList.toggle('hidden');
+  // The same Controls sheet the menus use. The town waits while you read it.
+  openControls() {
+    this.g.paused = true;
+    this.g.audio.engine(0, null, false);
+    this.overlay('help');
   }
   fade(on) {
     $('fade').classList.toggle('on', on);
@@ -491,12 +507,16 @@ export class UI {
       ${d.victims.length ? `<div class="victims">${d.victims.map((v) => `<div>${this.pic(v.id)}<span><b>${esc(v.name)}</b>${v.notes.map(esc).join('. ')}.</span><em>${v.ruined ? 'RUINED' : face(v.peace, false)}</em></div>`).join('')}</div>` : ''}</div>`;
   }
   newspaper(d, onClose) {
-    $('paperBody').innerHTML = this.paperHtml(d) + '<div class="pressany">Press Space for tomorrow</div>';
+    $('paperBody').innerHTML = this.paperHtml(d) + '<div class="pressany">Press Space or click for tomorrow</div>';
     $('paper').classList.remove('hidden');
-    this.paperT = 0;
+    this.paperAt = performance.now();
     this.onPaper = onClose;
     this.g.audio.sfx('page', null, 1);
     this.g.music.stinger('ruined');
+  }
+  // seconds the paper has been up: a moment's grace, so a mashed key doesn't skip the front page
+  get paperT() {
+    return (performance.now() - this.paperAt) / 1000;
   }
   get paperOpen() {
     return !$('paper').classList.contains('hidden');

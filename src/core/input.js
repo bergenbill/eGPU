@@ -21,13 +21,17 @@ export class Input {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (prevent.has(e.code)) e.preventDefault();
       if (e.metaKey) return; // leave Cmd shortcuts to the browser
-      if (!this.down.has(e.code)) this.pressed.add(e.code);
+      if (!e.repeat) this.pressed.add(e.code);
       this.down.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
       this.down.delete(e.code);
       this.released.add(e.code);
+      // macOS never reports letting go of a key that was held together with Cmd
+      if (e.code === 'MetaLeft' || e.code === 'MetaRight') this.down.clear();
     });
+    // Inside a web page frame, keys only arrive once the frame has focus: any click takes it back.
+    window.addEventListener('mousedown', () => window.focus(), true);
     window.addEventListener('blur', () => this.reset());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.reset();

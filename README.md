@@ -30,6 +30,7 @@ There is nothing to install. The whole game is in `game.js`, and all the sound i
 | **X** | Poop |
 | **T** | Slap your bottom at them |
 | **Tab** / **H** / **M** | Notebook / hint / map |
+| **/** / **Esc** | All the controls / pause. **Esc** also closes whatever is open |
 | **Scroll**, **[ ]** | Zoom, turn the camera |
 
 ## What you can do to these people
@@ -73,7 +74,7 @@ npm test         # about a minute, needs Playwright and Chromium
 ```
 
 `npm test` performs 48 pranks with simulated keys and mouse, clicks through the real page and plays it,
-checks every place residents walk to can be reached, checks every button fits in a small window, and lets
+checks every place residents walk to can be reached, checks every button fits in a small window and every menu can be closed, and lets
 random-input bots loose for nine minutes of town time.
 
 Plain JavaScript and [three.js](https://threejs.org), bundled by esbuild into one classic script so it works from a double-click.

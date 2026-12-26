@@ -932,7 +932,10 @@ export class Game {
   // ================================================================== loop
   update(rawDt) {
     const inp = this.input;
-    if (this.mode !== 'title') this.globalKeys(inp);
+    if (this.ui.sheetOpen) {
+      if (inp.wasPressed('Escape', 'Slash', 'F1')) this.ui.back();
+    } else if (this.mode !== 'title') this.globalKeys(inp);
+    else if (this.ui.current === 'select' && inp.wasPressed('Escape')) this.ui.show('title');
     if (this.paused) return;
     // frame-freezes and slow motion
     let dt = rawDt;
@@ -1009,7 +1012,6 @@ export class Game {
     const ui = this.ui;
     if (ui.paperOpen) {
       if (ui.paperT > 0.8 && (inp.wasPressed('Space', 'Enter', 'KeyE', 'Escape') || inp.bPressed.size)) ui.closePaper();
-      ui.paperT += 1 / 60;
       return;
     }
     if (ui.fortuneOpen && ui.fortuneT > 0.6 && (inp.pressed.size || inp.bPressed.size)) {
@@ -1030,7 +1032,7 @@ export class Game {
     if (this.paused) return;
     if (inp.wasPressed('KeyH')) ui.showHint();
     if (inp.wasPressed('KeyM')) ui.toggleMap();
-    if (inp.wasPressed('Slash', 'F1')) ui.toggleControls();
+    if (inp.wasPressed('Slash', 'F1')) ui.openControls();
   }
 
   updateClock(dt) {

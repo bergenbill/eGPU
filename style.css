@@ -188,7 +188,6 @@ h1 .jp { display: block; font-size: 21px; color: var(--red); margin-bottom: 8px;
 .hr span:last-child { white-space: nowrap; color: var(--ink2); }
 .tips { columns: 2; column-gap: 34px; margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--paper2); font-size: 13.5px; line-height: 1.45; }
 .tips p { margin: 0 0 9px; break-inside: avoid; }
-#controlsOverlay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 28px 20px; width: 860px; max-width: 94vw; }
 .setrow { display: flex; justify-content: space-between; align-items: center; margin: 11px 0; font-weight: 700; gap: 14px; }
 .setrow input { width: 180px; accent-color: var(--red); }
 .seg { display: flex; gap: 4px; }
