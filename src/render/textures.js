@@ -60,8 +60,6 @@ export function norenTex(text, bg = '#2c3e66', fg = '#f5efe0') {
   return canvasTex('noren' + text + bg, 256, 128, (ctx, w, h) => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    for (let i = 1; i < 3; i++) ctx.fillRect((i / 3) * w - 2, 20, 4, h);
     ctx.fillStyle = fg;
     ctx.font = 'bold 64px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif';
     ctx.textAlign = 'center';
@@ -112,6 +110,20 @@ export function vendingTex(theme = 'red') {
     ctx.fillRect(18, 196, w - 36, 34);
     ctx.fillStyle = '#9aa0a6';
     ctx.fillRect(w - 34, 164, 18, 22);
+  });
+}
+
+export function boardTex(text, bg = '#4e5f58') {
+  return canvasTex('board' + text + bg, 128, 176, (ctx, w, h) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f3ecd8';
+    ctx.textAlign = 'center';
+    const lines = text.split('\n');
+    lines.forEach((t, i) => {
+      ctx.font = `bold ${i === 0 ? 30 : 22}px "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif`;
+      ctx.fillText(t, w / 2, 44 + i * 40);
+    });
   });
 }
 
