@@ -598,7 +598,11 @@ export class UI {
         rec.b.className = 'bubble' + (/^[^a-z]*[A-Z]{3}/.test(n.bubble) || /!!/.test(n.bubble) ? ' loud' : '');
       }
       rec.b.style.display = 'block';
-      rec.b.style.transform = `translate(${clamp(s.x, 90, window.innerWidth - 90).toFixed(1)}px,${Math.max(46, s.y - (rec.icon ? 34 : 8)).toFixed(1)}px) translate(-50%,-100%)`;
+      if (rec.wText !== rec.text) {
+        rec.wText = rec.text;
+        rec.half = rec.b.offsetWidth / 2 + 10; // measured once per line, so the bubble can stay on screen
+      }
+      rec.b.style.transform = `translate(${clamp(s.x, rec.half, window.innerWidth - rec.half).toFixed(1)}px,${Math.max(46, s.y - (rec.icon ? 34 : 8)).toFixed(1)}px) translate(-50%,-100%)`;
     } else {
       rec.b.style.display = 'none';
       rec.text = '';

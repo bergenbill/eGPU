@@ -135,7 +135,7 @@ export class CameraRig {
     }
     if (this.orbit) {
       this.orbitT += dt;
-      this.yawTarget = Math.sin(this.orbitT * 0.05) * 0.5;
+      this.yawTarget = Math.sin(this.orbitT * 0.07) * 0.17; // a gentle sway that keeps the gate and shrine in the picture
     }
     this.yaw = dampAngle(this.yaw, this.yawTarget, 6, dt);
     const m = this.mood;

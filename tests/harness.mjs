@@ -1,6 +1,7 @@
 // Drives the real game in headless Chromium. Time is stepped by hand so runs are quick and repeatable.
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
+import { execFile } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 const require = createRequire(import.meta.url);
@@ -22,7 +23,11 @@ export async function boot({ w = 1280, h = 760, scale = 1 } = {}) {
   page.on('console', (m) => {
     if ((m.type() === 'error' || m.type() === 'warning') && !/fonts\.g|ERR_|GPU stall|swiftshader|WebGL|AudioContext/i.test(m.text())) errors.push(m.type() + ': ' + m.text().slice(0, 600));
   });
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  // Tests don't need the web fonts. FONTS=1 fetches them (through curl, which knows about proxies) to check the real lettering.
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => {
+    if (!process.env.FONTS) return r.abort();
+    execFile('curl', ['-sf', '-m', '15', '-A', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', r.request().url()], { encoding: 'buffer', maxBuffer: 1e8 }, (e, body) => (e ? r.abort() : r.fulfill({ body, headers: { 'access-control-allow-origin': '*', 'content-type': /googleapis/.test(r.request().url()) ? 'text/css' : 'font/woff2' } })));
+  });
   await page.goto('file://' + path.join(ROOT, 'index.html'));
   await page.waitForFunction(() => /wrong/.test(document.getElementById('loading').textContent) || (window.__game && window.__game.scene && !document.getElementById('loading').classList.contains('show')), null, { timeout: 25000 });
   if (await page.evaluate(() => /wrong/.test(document.getElementById('loading').textContent))) {
