@@ -298,3 +298,20 @@ h1 .jp { display: block; font-size: 21px; color: var(--red); margin-bottom: 8px;
   .ruinedcard { animation-duration: 4.2s !important; }
   #titlecard.go { animation-duration: 5.2s !important; }
 }
+
+/* small browser windows: shrink the furniture before anybody has to scroll, and never hide a button */
+.panel { overflow: auto; }
+.panel .row:last-child { position: sticky; bottom: -28px; }
+@media (max-height: 700px) {
+  .panel { padding: 16px 24px 16px; }
+  .panel h2 { font-size: 23px; margin-bottom: 10px; }
+  .charcard { padding: 10px; }
+  .charcard ul { font-size: 11.5px; line-height: 1.28; margin-top: 5px; }
+  .charcard .tag { font-size: 12.5px; margin-bottom: 4px; }
+}
+@media (max-height: 600px) {
+  #title .menu, .panel .menu { gap: 6px; }
+  .panel.wide { zoom: 0.84; max-height: 111vh; }
+  .panel:not(.wide) { zoom: 0.9; max-height: 104vh; }
+}
+.nmore { font-size: 12px; color: var(--ink2); margin: 7px 0 0 20px; }

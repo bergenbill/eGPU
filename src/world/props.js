@@ -641,7 +641,7 @@ export function powerPole(T, x, z) {
   g.add(cyl(0.2, 0.2, 0.62, '#9aa0a0', { x: 0.34, y: 5.0 }));
   g.add(cyl(0.21, 0.21, 0.05, '#868c8c', { x: 0.34, y: 5.25 }));
   for (let i = 0; i < 5; i++) g.add(cyl(0.015, 0.015, 0.3, '#7f7a70', { x: i % 2 ? 0.15 : -0.15, y: 2.2 + i * 0.45, rz: Math.PI / 2, seg: 5 }));
-  T.add(g);
+  T.addOccluder(g);
   T.world.addCircle({ x, z, r: 0.18, top: 6.6, climb: 'pole', tag: 'pole', perch: { x, y: 6.45, z } });
 }
 

@@ -1,13 +1,14 @@
 // A bot that plays badly on purpose. node tests/bots.mjs seed char minutes mode season
 import { boot } from './harness.mjs';
-const [seed = '1', char = 'monkey', mins = '4', mode = 'story', season = 'autumn'] = process.argv.slice(2);
+const [seed = '1', char = 'monkey', mins = '4', mode = 'story', season = 'autumn', clock = ''] = process.argv.slice(2);
 const t = await boot({ w: 320, h: 200 });
-const r = await t.ev(async ([seed, char, mins, mode, season]) => {
+const r = await t.ev(async ([seed, char, mins, mode, season, clock]) => {
   let s = +seed * 7919;
   const R = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
   let E = Math.random;
   Math.random = R;
   start(mode, char, season);
+  if (clock) G.clock = +clock;
   const g = G;
   const ev = {};
   const emit = g.events.emit.bind(g.events);
@@ -56,12 +57,14 @@ const r = await t.ev(async ([seed, char, mins, mode, season]) => {
       for (const it of g.items.items) if (![it.pos.x, it.pos.y, it.pos.z].every(isFinite)) { errs.push('NaN item ' + it.type + it.state); it.remove(); }
     }
     if (g.ended) break;
+    if (g.ui.paperOpen) { g.ui.closePaper(); await new Promise((r) => setTimeout(r, 900)); ev.newDays = (ev.newDays || 0) + 1; }
     if (i % 1200 === 0) await new Promise((r) => setTimeout(r));
   }
   Math.random = E;
   return { secs: Math.round(Math.min(i, steps) / 60), wall: Math.round((performance.now() - t0) / 1000), errs, ev, act, done: [...g.tasks.done].join(' '), peace: g.npcs.map((n) => n.id + ':' + Math.round(n.peace) + (n.ruined ? 'R' : '')).join(' '), items: g.items.items.length, score: g.score.points, modes: Object.entries(caught).filter(([k, v]) => v > 40 && !/routine|bus/.test(k)) };
-}, [seed, char, mins, mode, season]);
+}, [seed, char, mins, mode, season, clock]);
 console.log(`--- seed ${seed} ${char} ${mode}: ${r.secs}s of play in ${r.wall}s, score ${r.score}, items ${r.items}`);
 console.log('ERR', JSON.stringify(r.errs), t.errors.slice(0, 4));
 console.log('ev', JSON.stringify(r.ev)); console.log('states', JSON.stringify(r.act), 'long', JSON.stringify(r.modes)); console.log('done', r.done); console.log(r.peace);
 await t.close();
+process.exit(r.errs.length || t.errors.length ? 1 : 0);

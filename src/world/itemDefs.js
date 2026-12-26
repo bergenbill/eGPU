@@ -10,6 +10,23 @@ import * as TX from '../render/textures.js';
 
 const planeMat = (tex) => new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
 
+// A plump radish leaf: narrow at the stalk, full in the middle, flopping outward.
+function leaf(len, w, color, ry, lean, y) {
+  const m = revolve([[0.012, 0], [0.018, len * 0.22], [w, len * 0.55], [w * 0.8, len * 0.8], [0, len]], color, { seg: 10 });
+  m.scale.z = 0.3;
+  const tilt = group({ rx: lean });
+  tilt.add(m);
+  const g = group({ y, ry });
+  g.add(tilt);
+  return g;
+}
+function radishTop(y, k) {
+  const g = group();
+  for (let i = 0; i < 7; i++) g.add(leaf((0.46 + (i % 3) * 0.05) * k, 0.075 * k, i % 2 ? '#6f9a4e' : '#5f8a45', i * 0.9, 0.42 + (i % 2) * 0.2, y));
+  for (let i = 0; i < 3; i++) g.add(leaf(0.5 * k, 0.06 * k, '#83aa5a', i * 2.1 + 0.4, 0.16, y));
+  return g;
+}
+
 export const ITEM_DEFS = {
   daikon: {
     hit: 'bonk', jaw: [0, 0, 0], name: 'Daikon Radish', r: 0.16, h: 0.35, w: 'light', food: true, snd: 'veg', value: 40,
@@ -18,7 +35,7 @@ export const ITEM_DEFS = {
       const root = group({ rz: Math.PI / 2, y: 0.16 });
       root.add(cone(0.14, 0.75, '#f4f1e8', { y: -0.1, rx: Math.PI, seg: 8 }));
       root.add(sphere(0.14, '#f4f1e8', { y: 0.27, sy: 0.6 }));
-      for (let i = 0; i < 4; i++) root.add(box(0.07, 0.42, 0.14, '#5f9e45', { y: 0.5, rz: (i - 1.5) * 0.3, ry: i }));
+      root.add(radishTop(0.32, 0.95));
       g.add(root);
       return g;
     },
@@ -26,7 +43,7 @@ export const ITEM_DEFS = {
     buildPlanted: () => {
       const g = group();
       g.add(sphere(0.15, '#f4f1e8', { y: 0.05, sy: 0.6 }));
-      for (let i = 0; i < 5; i++) g.add(box(0.08, 0.5, 0.16, '#5f9e45', { y: 0.35, rz: (i - 2) * 0.3, ry: i * 1.2 }));
+      g.add(radishTop(0.1, 1.1));
       return g;
     },
   },

@@ -451,6 +451,8 @@ export class NPC {
     void sp;
 
     if (!this.active) return;
+    // standing about in the hot spring still means standing IN the hot spring
+    if (!this.isDown && !['bus', 'ridden', 'nabbed'].includes(this.mode) && this.pos.y < 0.15 && Math.hypot(this.vel.x, this.vel.z) < 0.2 && g.world.waterAt(this.pos.x, this.pos.z)) this.collide();
     // hazards underfoot
     if (!this.isDown && this.mode !== 'nabbed' && this.slipCD <= 0) g.checkHazards(this);
 

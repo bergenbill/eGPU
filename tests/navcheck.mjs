@@ -37,3 +37,4 @@ console.log(JSON.stringify(r.bad), r.n, 'spots;', r.total, 'tris', r.meshes);
 for (const x of r.tri) console.log(x.join(' '));
 console.log(t.errors);
 await t.close();
+process.exit(r.bad.length || t.errors.length ? 1 : 0);

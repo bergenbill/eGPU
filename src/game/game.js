@@ -371,9 +371,9 @@ export class Game {
     cv.getContext('2d').drawImage(c, clamp(s.x * k - w / 2, 0, c.width - w), clamp(s.y * k - h / 2, 0, Math.max(0, c.height - h)), w, h, 0, 0, 470, 291);
     try {
       const src = cv.toDataURL('image/jpeg', 0.8);
-      const last = n.log.length ? n.log[n.log.length - 1].label : 'this afternoon';
+      const last = n.log.length ? n.log[n.log.length - 1].label : '';
       this.ui.photos = this.ui.photos.filter((p) => p.npc !== n.id);
-      this.ui.photos.unshift({ npc: n.id, src, caption: `${n.name}, moments after. "${last}."` });
+      this.ui.photos.unshift({ npc: n.id, src, caption: last ? `${n.name}, moments after. "${last}."` : `${n.name}, photographed at a difficult moment.` });
       this.ui.photos.length = Math.min(this.ui.photos.length, 8);
     } catch (e) {
       /* a canvas we may not read back: no photo today */
@@ -859,6 +859,7 @@ export class Game {
     });
   }
   newDay() {
+    this.bus.passenger = null; // everybody woke up at home
     this.clock = 7.8;
     this.heat = 0;
     this.sessionStats = this.freshStats();

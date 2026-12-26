@@ -268,6 +268,19 @@ export class UI {
   buildCard() {
     this.noteKey = null;
   }
+  // The note is a scrap of paper, not a spreadsheet: long lists show what's new, what's next and a count.
+  noteRows(pg) {
+    const done = this.g.tasks.done;
+    let list = pg.tasks;
+    let more = 0;
+    if (list.length > 6) {
+      const just = this.justDone && list.includes(this.justDone) && this.noteHold > 0 ? [this.justDone] : [];
+      const open = list.filter((t) => !done.has(t));
+      list = just.concat(open.slice(0, 6 - just.length));
+      more = open.length - (list.length - just.length);
+    }
+    return list.map((t) => this.prankRow(t, this.hintOn)).join('') + (more > 0 ? `<div class="nmore">and ${more} more <span class="key">Tab</span></div>` : '');
+  }
   updateNote(dt) {
     const g = this.g;
     if (!g.tasks) return;
@@ -280,11 +293,11 @@ export class UI {
       return;
     }
     const n = g.npcById(pg.id);
-    const key = pg.id + pg.tasks.map((t) => (g.tasks.done.has(t) ? 1 : 0) + ':' + (g.tasks.progress(t)?.n || 0)).join('') + (this.hintOn ? 'h' : '') + (n ? Math.round(n.peace) + n.ruined : '');
+    const key = pg.id + pg.tasks.map((t) => (g.tasks.done.has(t) ? 1 : 0) + ':' + (g.tasks.progress(t)?.n || 0)).join('') + (this.hintOn ? 'h' : '') + (this.noteHold > 0 ? this.justDone : '') + (n ? Math.round(n.peace) + n.ruined : '');
     if (key !== this.noteKey) {
       this.noteKey = key;
       const mood = n && n.id !== 'town' ? `<div class="mood ${n.ruined ? 'ruined' : ''}"><span class="mf">${face(n.peace, n.ruined)}</span><span class="mb"><b style="width:${n.ruined ? 0 : n.peace}%"></b></span></div>` : '';
-      el.innerHTML = `<div class="nh">${g.mode === 'story' ? this.pic(pg.id) : ''}<div><div class="nn">${esc(pg.name)}</div>${mood}</div></div>${pg.tasks.map((t) => this.prankRow(t, this.hintOn)).join('')}`;
+      el.innerHTML = `<div class="nh">${g.mode === 'story' ? this.pic(pg.id) : ''}<div><div class="nn">${esc(pg.name)}</div>${mood}</div></div>${this.noteRows(pg)}`;
     }
     this.noteId = pg.id;
     el.classList.add('in');
@@ -300,6 +313,7 @@ export class UI {
     const pg = g.tasks.pages.find((p) => p.tasks.includes(id));
     if (pg) {
       this.noteHoldId = pg.id;
+      this.justDone = id;
       this.noteHold = 4.5;
       this.noteKey = null;
       this.updateNote(0);

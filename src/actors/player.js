@@ -1532,6 +1532,7 @@ export class Player {
 
   // ================================================================== drawing
   sync(dt) {
+    if (SIL) SIL.visible = this.state !== 'bathe' && !this.inWater; // water isn't hiding you, you're in it
     const g = this.g;
     const st = this.state;
     const act = this.action;

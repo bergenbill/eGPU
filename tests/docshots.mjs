@@ -1,54 +1,21 @@
-import { open } from './harness.mjs';
-const h = await open({ width: 1280, height: 800 });
-const { page } = h;
-async function shot(name, fn, arg) {
-  await page.evaluate(fn, arg);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.screenshot({ path: 'docs/' + name + '.png' });
-}
-const setup = (args) => {
-  const [char, season, x, z, yaw, zoom] = args;
-  const g = window.__game;
-  g._start({ mode: 'story', char, season });
-  g.debugHold = true;
-  window.step = (s) => { for (let t = 0; t < s; t += 1 / 30) { g.update(1 / 30); g.input.endFrame(); } };
-  document.getElementById('toasts').style.display = 'none';
-  g.player.teleport(x, z);
-  g.player.yaw = yaw;
-  g.rig.zoomTarget = g.rig.zoom = zoom;
-  g.rig.snap(g.player.pos);
-  window.step(1.5);
+// Pictures for the README. node tests/docshots.mjs a|b
+import { boot } from './harness.mjs';
+const t = await boot({ w: 1200, h: 720, scale: 2 });
+const p = t.page;
+const go = async (name, js) => {
+  await t.ev((js) => { (0, eval)(js); document.getElementById('titlecard').className = ''; document.querySelectorAll('.toast').forEach((e) => e.remove()); G.render(); }, js);
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: `docs/${name}.jpg`, type: 'jpeg', quality: 84 });
 };
-await shot('shopping-street', setup, ['monkey', 'autumn', 1.5, -24, Math.PI, 20]);
-await shot('shrine-spring', setup, ['monkey', 'spring', 2, -45, Math.PI, 22]);
-await shot('onsen-winter', (a) => {
-  const [char, season] = a;
-  const g = window.__game;
-  g._start({ mode: 'story', char, season });
-  g.debugHold = true;
-  document.getElementById('toasts').style.display = 'none';
-  const gp = g.npcById('grandpa');
-  gp.stepI = 0; gp.setMode('routine'); gp.pos.set(42.5, 0, -43);
-  window.step = (s) => { for (let t = 0; t < s; t += 1 / 30) { g.update(1 / 30); g.input.endFrame(); } };
-  g.player.teleport(39, -40.5);
-  g.rig.zoomTarget = g.rig.zoom = 18;
-  g.rig.snap(g.player.pos);
-  window.step(5);
-}, ['monkey', 'winter']);
-await shot('chase', (a) => {
-  const g = window.__game;
-  g._start({ mode: 'rush', char: 'raccoon', season: 'summer' });
-  g.debugHold = true;
-  document.getElementById('toasts').style.display = 'none';
-  window.step = (s) => { for (let t = 0; t < s; t += 1 / 30) { g.update(1 / 30); g.input.endFrame(); } };
-  const f = g.items.items.find((i) => i.type === 'fish');
-  g.player.teleport(-3.5, -25);
-  g.player.pickUp(f);
-  g.rig.zoomTarget = g.rig.zoom = 21;
-  g.rig.snap(g.player.pos);
-  for (const id of ['fishmonger', 'dango']) { const n = g.npcById(id); n.pos.set(-3, 0, -28 + (id === 'dango' ? -1 : 0)); n.startChase('thief'); }
-  g.input.down.add('KeyS');
-  window.step(1.4);
-  g.input.down.delete('KeyS');
-}, null);
-await h.close();
+if (process.argv[2] === 'a') {
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: 'docs/title.jpg', type: 'jpeg', quality: 84 });
+  await go('slip', "start('story','monkey');G.graceT=1e9;{const n=npc('shopper');at(-1.6,-21.4,1.9);run(0.5);n.pos.set(1,0,-21.4);n.vel.set(2,0,0);n.slip('poop',1);run(0.42);}");
+  await go('ride', "start('story','monkey','spring');G.graceT=1e9;{const n=npc('priest');n.pos.set(1,0,-46);at(1,-46,0);G.player.pounce(n);run(0.75);G.rig.snap(G.player.pos);run(0.05);}");
+} else {
+  await go('bus', "start('story','raccoon');G.graceT=1e9;run(40,()=>G.bus.state!=='stopped');{const b=G.bus;at(b.pos.x-1,b.pos.z+1.9,Math.PI);run(.3);press('KeyE');run(.06);release('KeyE');run(.6);const n=npc('tourist');n.pos.set(b.pos.x-15,0,b.pos.z+1);press('KeyW');run(1.55);}");
+  await go('chase', "start('story','monkey');{G.graceT=0;at(-1,-27,0);const f=G.items.items.find(i=>i.type==='fish'&&i.state!=='gone');G.player.take(f);for(const [id,x,z] of [['fishmonger',-1.5,-30.3],['officer',1,-31.6]]){const n=npc(id);n.pos.set(x,0,z);n.yaw=0;n.startChase('thief');}press('KeyS','ShiftLeft');run(.75);}");
+  await go('onsen-winter', "start('story','monkey','winter');G.graceT=1e9;{const w=G.world.waters.find(w=>w.type==='onsen');at(w.x-1.5,w.z+.6,0);run(4);}");
+}
+console.log(t.errors);
+await t.close();

@@ -61,7 +61,7 @@ export function makePortraits(renderer) {
       const rig = new AnimalRig(id);
       for (let k = 0; k < 20; k++) rig.update(0.03, { mode: 'move', vx: 0, vz: 0, vy: 0, yaw: 0, grounded: true, ground: () => 0 });
       rig.root.updateMatrixWorld(true);
-      shoot(id, rig.root, 0.42, 4.2, id === 'monkey' ? '#ecd9bf' : '#cfd9d2');
+      shoot(id, rig.root, id === 'monkey' ? 0.5 : 0.42, 2.9, id === 'monkey' ? '#ecd9bf' : '#cfd9d2');
     } catch (e) {
       console.warn('portrait', id, e);
     }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Loft, makeLimb, poseLimb, solveIK } from './loft.js';
 import { Spring, Spring1 } from './spring.js';
-import { box, cyl, sphere, blob, cone, group, fuse } from '../render/geom.js';
+import { box, cyl, sphere, blob, cone, torus, group, fuse } from '../render/geom.js';
 import { shade } from './wardrobe.js';
 
 const TAU = Math.PI * 2;
@@ -20,7 +20,7 @@ const SPEC = {
     alphaQ: 0.16, alphaU: 1.36,
     // t, halfwidth, halfdepth
     body: [[-0.34, 0.01, 0.01], [-0.31, 0.07, 0.065], [-0.2, 0.118, 0.115], [-0.02, 0.142, 0.142], [0.22, 0.143, 0.15], [0.48, 0.138, 0.145], [0.74, 0.135, 0.132], [0.95, 0.118, 0.115], [1.12, 0.088, 0.09], [1.28, 0.06, 0.065]],
-    fur: '#ab9479', furDark: '#94795f', belly: '#dccbb0', hands: '#7c6455',
+    fur: '#b89a74', furDark: '#997a58', belly: '#e6d6ba', hands: '#7c6455', scarf: '#d2453a', neckR: 0.094,
     headR: 0.13, neck: 0.1, headFwd: 0.07, tailLen: 0.17, tailR: [0.032, 0.03, 0.026, 0.022, 0.018],
     stride: [0.5, 0.17], bounce: 1,
   },
@@ -30,7 +30,7 @@ const SPEC = {
     armR: [0.056, 0.043, 0.034, 0.042], legR: [0.082, 0.055, 0.036, 0.047],
     alphaQ: 0.04, alphaU: 1.22,
     body: [[-0.36, 0.01, 0.01], [-0.32, 0.085, 0.08], [-0.2, 0.145, 0.138], [-0.0, 0.176, 0.168], [0.25, 0.178, 0.172], [0.5, 0.164, 0.158], [0.74, 0.142, 0.138], [0.95, 0.118, 0.116], [1.12, 0.094, 0.095], [1.28, 0.066, 0.07]],
-    fur: '#928f8b', furDark: '#75716e', belly: '#c9c4ba', hands: '#4a4546',
+    fur: '#928f8b', furDark: '#75716e', belly: '#c9c4ba', hands: '#4a4546', scarf: '#2f8f8a', neckR: 0.1,
     headR: 0.125, neck: 0.075, headFwd: 0.09, tailLen: 0.52, tailR: [0.045, 0.062, 0.074, 0.078, 0.078, 0.074, 0.067, 0.052, 0.02],
     stride: [0.4, 0.15], bounce: 1.1,
   },
@@ -125,6 +125,24 @@ export class AnimalRig {
     this.hat = group({ y: h.hatY });
     this.headG.add(this.hat);
     this.root.add(this.headG);
+    // A neckerchief, knotted behind: reads from across town, and flaps when there is running to do.
+    const sc = S.scarf;
+    this.scarf = group();
+    this.scarf.add(torus(S.neckR, 0.03, sc, { rx: Math.PI / 2 }));
+    const bib = cone(S.neckR * 0.95, 0.15, sc, { rx: Math.PI, y: -0.055, z: S.neckR * 0.72 });
+    bib.scale.z = 0.35;
+    this.scarf.add(bib, sphere(0.03, shade(sc, 0.92), { y: 0.012, z: -S.neckR - 0.022 }));
+    this.scarfT = [-1, 1].map((k) => {
+      const tail = group({ y: 0.012, z: -S.neckR - 0.03 });
+      const f = cone(0.034, 0.17, k < 0 ? sc : shade(sc, 1.08), { rx: Math.PI / 2, z: -0.07 });
+      f.scale.y *= 1;
+      f.scale.x = 1.1;
+      f.scale.z = 0.3;
+      tail.add(f);
+      this.scarf.add(tail);
+      return tail;
+    });
+    this.root.add(this.scarf);
     // where carried things live
     this.hold = group(); // between the hands
     this.jaw = group(); // in the mouth
@@ -622,6 +640,19 @@ export class AnimalRig {
       this.bum.position.copy(J.pel).addScaledVector(Tn, -0.085);
       t1.crossVectors(X, Tn);
       this.bum.position.addScaledVector(t1, -0.055);
+    }
+    if (this.scarf) {
+      const up = t1.subVectors(J.head, J.chest).normalize();
+      this.scarf.position.copy(J.chest).lerp(J.head, 0.36);
+      const side = t2.copy(X).addScaledVector(up, -X.dot(up)).normalize();
+      m4.makeBasis(side, up, V().crossVectors(side, up));
+      this.scarf.quaternion.setFromRotationMatrix(m4);
+      const sp = Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 7);
+      this.scarfT.forEach((q, i) => {
+        const k = i ? 1 : -1;
+        q.rotation.y = k * (0.55 - sp * 0.25) + sin(this.t * 17 + i * 2) * 0.22 * sp;
+        q.rotation.x = -0.75 + sp * 0.85 + sin(this.t * 21 + i) * 0.28 * sp;
+      });
     }
     this.updateTail(dt, Tn, X, p);
   }
