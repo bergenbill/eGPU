@@ -36522,7 +36522,7 @@ void main() {
       this.hatItem = null;
     }
     useInfo(p, item) {
-      if (!item.def.hat || this.hatItem || !this.near(p, 1.25, 0.6)) return null;
+      if (!item.def.hat || this.hatItem || !this.near(p, 1.25, 1.4)) return null;
       return { label: `Put the ${item.name.toLowerCase()} on the Jizo statue` };
     }
     use(p, item) {
@@ -37079,6 +37079,7 @@ void main() {
       this.build();
       this.state = "away";
       this.t = 5;
+      this.withItem = true;
       this.stopX = 15;
       this.speed = 0;
       this.yawV = 0;
@@ -37211,7 +37212,8 @@ void main() {
       if (!this.onRoad || this.state === "driven" || p.state !== "move") return null;
       if (Math.hypot(this.vel.x, this.vel.z) > 3 || this.damage >= 100) return null;
       if (this.gap(p.pos.x, p.pos.z) > 1.1 || p.pos.y > 1) return null;
-      return { label: "Steal the bus!", bias: 3 };
+      if (p.held && this.g.inHideout(p.pos.x, p.pos.z)) return null;
+      return { label: this.damage > 40 ? "Steal what's left of the bus!" : "Steal the bus!", bias: 3 };
     }
     interact(p) {
       const g = this.g;
@@ -37241,6 +37243,7 @@ void main() {
         drv.say("WAAAH!! MY BUS!!", 2.4, "scream");
         drv.flop({ vel: new Vector3(s.x * 5, 5.2, s.z * 5), spin: { axis: new Vector3(s.z, 0, -s.x), rate: 6 }, cause: "bus", min: 1.4, hat: true, after: (n) => n.perform([{ act: "horror", dur: 1.2 }, { act: "panicRun", dur: 6, speed: 5.4, go: () => [this.pos.x, this.pos.z], say: "THAT'S NOT HOW YOU\u2014 STOP!!" }]) });
       }
+      if (!this.passenger) this.depart();
       if (this.passenger) this.passenger.say(pick(["Driver...? You look different.", "THERE'S A MONKEY DRIVING!!", "Is this the express?!"]), 2.6, "shout");
       g.audio.sfx("busStart", this.pos, 1);
       g.events.emit("hijack", {});
@@ -37381,7 +37384,7 @@ void main() {
         want = Math.min(9.5, Math.max(1.1, d2 * 0.8));
         if (d2 < 0.1) {
           this.state = "stopped";
-          this.t = 28;
+          this.t = 22;
           this.vel.set(0, 0, 0);
           this.pitchV = 0.6;
           g.audio.sfx("busDoor", this.pos, 1);
@@ -39615,7 +39618,13 @@ void main() {
           }
         };
         for (const it of g.items.items) if (it.state === "hanging") test(it.pos.x, it.pos.y + it.h * 0.4, it.pos.z, it);
-        for (const f of g.fixtures) if (f.aimAt) test(f.aimAt.x, f.aimAt.y, f.aimAt.z, f);
+        for (const f of g.fixtures) {
+          if (f.aimAt) test(f.aimAt.x, f.aimAt.y, f.aimAt.z, f);
+          else if (f.onPee && f.type !== "steam") {
+            tb = Math.max(tb, a.thing ? 0 : 0.75);
+            test(f.pos.x, (f.pos.y || 0) + (f.type === "vending" ? 0.9 : 0.55), f.pos.z, f);
+          }
+        }
       } else {
         a.x = a.npc.pos.x;
         a.z = a.npc.pos.z;
@@ -39769,9 +39778,9 @@ void main() {
       let r = null;
       const h = this.held;
       if (h) {
-        if (h.def.wear && !this.wearing) r = { label: `Wear the ${h.name.toLowerCase()}`, do: () => this.wear() };
+        if (c.wash && this.inWater && !h.heavy && !h.washed) r = { label: `Wash the ${h.name.toLowerCase()}`, do: () => this.washHeld() };
+        else if (h.def.wear && !this.wearing) r = { label: `Wear the ${h.name.toLowerCase()}`, do: () => this.wear() };
         else if (h.def.food || h.def.drink) r = { label: `${h.def.food ? "Eat" : "Drink"} the ${h.name.toLowerCase()}`, do: () => this.eat() };
-        else if (c.wash && this.inWater && !h.heavy) r = { label: `Wash the ${h.name.toLowerCase()}`, do: () => this.washHeld() };
         else if (h.def.tear) r = { label: `Tear up the ${h.name.toLowerCase()}`, do: () => this.tearHeld() };
       } else if (this.social && this.social.pants) {
         const n = this.social.n;
@@ -39821,7 +39830,8 @@ void main() {
     }
     // ------------------------------------------------------------------ grabbing
     // The hand travels to the thing, closes on it, and only then does it come along.
-    reachFor(p, dur, onContact) {
+    reachFor(p, dur, onContact = () => {
+    }) {
       this.reach = { x: p.x, y: p.y, z: p.z, t: 0, dur, onContact, done: false };
     }
     updateReach(dt) {
@@ -39980,6 +39990,7 @@ void main() {
     }
     // ------------------------------------------------------------------ hats
     wear() {
+      if (!this.held) return;
       const it = this.held;
       this.held = null;
       this.wearing = it;
@@ -40017,6 +40028,7 @@ void main() {
       }
     }
     eat() {
+      if (!this.held) return;
       const g = this.g;
       const it = this.held;
       const drink = !it.def.food;
@@ -40058,6 +40070,7 @@ void main() {
       });
     }
     washHeld() {
+      if (!this.held) return;
       const g = this.g;
       const it = this.held;
       this.startAction("wash", 0.9, {
@@ -40074,6 +40087,7 @@ void main() {
       });
     }
     tearHeld() {
+      if (!this.held) return;
       const it = this.held;
       this.startAction("tear", this.c.tearTime, {
         target: it,
@@ -40123,10 +40137,29 @@ void main() {
       from.z += 0.12;
       from.y += this.state === "ride" ? 0 : 0.02;
       from.applyMatrix4(this.rig.root.matrixWorld);
-      const d2 = clamp2(dist2d(this.pos.x, this.pos.z, this.aim.gx ?? this.aim.x, this.aim.gz ?? this.aim.z), 0.9, 3.4);
-      const press = Math.min(1, this.bladder / 25) * (0.35 + d2 * 0.72);
-      const wob = Math.sin(g.time * 9) * 0.06;
-      const vel = v24.set(Math.sin(this.yaw + wob) * press, 1.7 + press * 0.16, Math.cos(this.yaw + wob) * press);
+      const a = this.aim;
+      let tx = a.gx ?? a.x;
+      let tz = a.gz ?? a.z;
+      let ty = 0;
+      if (a.npc) {
+        tx = a.npc.pos.x;
+        tz = a.npc.pos.z;
+        ty = a.npc.pos.y + (from.y > a.npc.pos.y + 1.4 ? a.npc.height * 0.9 : 0.5);
+      } else if (a.thing) {
+        tx = a.x;
+        tz = a.z;
+        ty = a.y || 0;
+      }
+      const strength = Math.min(1, 0.25 + this.bladder / 30);
+      const d2 = clamp2(dist2d(from.x, from.z, tx, tz), 0.35, 3.3) * strength;
+      const vy = 1.7 + d2 * 0.62;
+      const drop = Math.max(-0.35, from.y - ty);
+      const tf = (vy + Math.sqrt(Math.max(0.2, vy * vy + 42 * drop))) / 21;
+      const sp = d2 / tf;
+      const wob = Math.sin(g.time * 9) * 0.04;
+      const dir = Math.atan2(tx - from.x, tz - from.z);
+      const off = clamp2(wrapAngle(dir - this.yaw), -0.7, 0.7);
+      const vel = v24.set(Math.sin(this.yaw + off + wob) * sp, vy, Math.cos(this.yaw + off + wob) * sp);
       g.stream(from, vel, dt, this);
     }
     startPoop() {
@@ -42480,7 +42513,8 @@ void main() {
         if (text === "giveup") mood = "grumble";
         text = pick(lines);
       }
-      this.bubble = text.replace("{animal}", this.species);
+      const p = this.g.player;
+      this.bubble = text.replace("{animal}", this.species).replace("{item}", (this.wants || p && p.held || { name: "thing" }).name.toLowerCase());
       this.bubbleT = dur;
       this.g.audio.voice(this.def.voice, mood, this.pos);
     }
@@ -42887,13 +42921,14 @@ void main() {
         g.audio.sfx("whip", this.pos, 0.8);
         this.setIcon("?", 1.4);
         this.rig.sPel.kick(4, 6);
-        d2.a0 = this.awareness;
+        this.awareness = Math.min(this.awareness, 0.2);
+        this.noticeCD = 0;
       }
       this.yaw = dampAngle(this.yaw, d2.to, 15, dt);
       this.lookYaw = Math.sin((this.modeT - TELL) * 3.4) * 0.35;
       if (this.modeT > TELL + 1.55) {
         const near2 = this.distTo(p);
-        if (this.sinceSaw < 1.4 && near2 < 9) g.closeCall(this, near2);
+        if (this.sinceSaw < 1.4 && near2 < 9 && this.awareness < 0.98) g.closeCall(this, near2);
         if (Math.random() < 0.6) this.say(pick(["...must be the wind.", "Hmm. Nothing.", "Kinoseika... (My imagination)", "...cat?"]), 1.5, "grumble");
         const st = this.stepT;
         this.setMode("routine");
@@ -43183,7 +43218,7 @@ void main() {
         let rate = (0.75 + 2.3 * (1 - d2 / Math.max(1, this.visionRange()))) * this.diff.aware;
         const still = p.hsp < 0.25 && !p.action && !p.peeing;
         const mine = p.held && (p.held.owner === this.id || p.held.def.special);
-        if (still && !mine) rate *= 0.28;
+        if (still && !mine) rate *= this.mode === "lookback" ? 0.12 : 0.28;
         else if (p.sneaking) rate *= 0.6;
         if (mine) rate *= 2.2;
         if (p.peeing || p.action && p.action.kind === "poop") rate *= 2;
@@ -43264,7 +43299,7 @@ void main() {
     alarm(reason) {
       const g = this.g;
       if (this.fearT > 0) return;
-      if (reason !== "thief" && !this.def.officer && (g.graceT > 0 || g.chasers.size >= 2)) {
+      if (reason !== "thief" && !this.def.officer && (g.graceT > 0 || g.chasers.size >= 3)) {
         if (this.mode !== "watch") this.interrupt("watch", { act: "point" });
         return;
       }
@@ -45616,7 +45651,7 @@ void main() {
     // ------------------------------------------------------------------ Farmer Tanaka
     daikon: T2("Pull up one of his prize daikon", "His field is north-west of the shops. Stand by a leafy top and press E. Heave!", 150, "pulled", (e) => e.item.type === "daikon", { who: "farmer" }),
     scarecrow: T2("Tear his scarecrow to bits", "East edge of the field. Stand next to it and press R.", 200, "scarecrowTorn", null, { who: "farmer" }),
-    farmerPants: T2("Pull his trousers down", "Sneak up behind him with empty hands (hold C), then press E. Works best when he's busy watering.", 300, "pantsed", is("farmer"), { who: "farmer" }),
+    farmerPants: T2("Pull his trousers down", "Sneak up behind him with empty hands (hold C), then press R. Works best when he's busy watering.", 300, "pantsed", is("farmer"), { who: "farmer" }),
     farmerBees: T2("Introduce him to some bees", "A beehive hangs in a tree near the field, and another by the shrine. Climb up and grab it, or knock it down, then throw it at him. Then keep moving.", 350, "bees", is("farmer"), { who: "farmer" }),
     // ------------------------------------------------------------------ Priest Sato
     leaves: T2("Ruin his leaf pile", "He sweeps leaves into piles in front of the shrine, north end of the shopping street. Run straight through one.", 150, "leafScatter", null, { who: "priest" }),
@@ -45631,7 +45666,7 @@ void main() {
     // ------------------------------------------------------------------ Dango lady
     grillPee: T2("Put out her grill. The natural way.", "The grill is outside the dango shop. Stand close, point the mouse at it and hold Z.", 300, "grillOut", (e) => e.kind === "pee", { who: "dango" }),
     dangoSlip: T2("Make her slip over", "Leave a puddle, a fish or a little present where she walks, then wait somewhere you can watch.", 250, "slip", is("dango"), { who: "dango" }),
-    dangoTug: T2("Win a tug-of-war", "Let someone grab what you're holding, then tap E in time with the pulse to win it back.", 300, "tugWon", null, { who: "dango" }),
+    dangoTug: T2("Win a tug-of-war", "Let someone grab what you're holding, then mash E and pull away to win it back.", 300, "tugWon", null, { who: "dango" }),
     fireworks: T2("Grill some fireworks", "There is a box of fireworks behind the shrine. Put it on her lit grill with E. Run.", 500, "fireworks", null, { who: "dango" }),
     // ------------------------------------------------------------------ Grandpa
     grandpaOut: T2("Get him out of the hot spring", "North-east, behind the bamboo fence. A bark in the ear, something heavy, or anything at all in the water.", 200, "grandpaOut", null, { who: "grandpa" }),
@@ -45846,7 +45881,7 @@ void main() {
     handle(ev) {
       for (const c of this.pages.slice()) {
         for (const id of c.tasks) {
-          if (this.done.has(id) || !this.isVisible(id)) continue;
+          if (this.done.has(id)) continue;
           const t = TASKS[id];
           if (!t.on.includes(ev.type)) continue;
           if (t.char && t.char !== this.char) continue;
@@ -46050,7 +46085,7 @@ void main() {
       const k = (s) => s.split(" ").map((x) => `<span class="key">${x}</span>`).join("");
       const groups = [
         ["Getting about", [["Move", k("W A S D")], ["Run", k("Shift")], ["Sneak", k("C")], ["Jump, climb, leap off", k("Space")]]],
-        ["Hands", [["Grab, use, steal a hat, pull down trousers", k("E") + " or click"], ["Throw at whatever the mouse is on", "hold click, let go"], ["Eat, tear, drink, wash", k("R")]]],
+        ["Hands", [["Grab, use, steal a hat", k("E") + " or click"], ["Throw at whatever the mouse is on", "hold click, let go"], ["Eat, tear, wash, yank trousers", k("R")]]],
         ["Being horrible", [["Bark", k("Q")], ["Pee (hold, aim with the mouse)", k("Z")], ["Poop", k("X")], ["Slap your backside at them", k("T")]]],
         ["On a head", [["Steer them", k("W A S D")], ["Jump off", k("Space")]]],
         ["In a bus", [["Drive", k("W A S D")], ["Handbrake", k("Space")], ["Horn", k("Q")], ["Bail out", k("E")]]],

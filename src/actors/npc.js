@@ -162,7 +162,8 @@ export class NPC {
       if (text === 'giveup') mood = 'grumble';
       text = pick(lines);
     }
-    this.bubble = text.replace('{animal}', this.species);
+    const p = this.g.player;
+    this.bubble = text.replace('{animal}', this.species).replace('{item}', (this.wants || (p && p.held) || { name: 'thing' }).name.toLowerCase());
     this.bubbleT = dur;
     this.g.audio.voice(this.def.voice, mood, this.pos);
   }
@@ -589,13 +590,14 @@ export class NPC {
       g.audio.sfx('whip', this.pos, 0.8);
       this.setIcon('?', 1.4);
       this.rig.sPel.kick(4, 6);
-      d.a0 = this.awareness;
+      this.awareness = Math.min(this.awareness, 0.2);
+      this.noticeCD = 0;
     }
     this.yaw = dampAngle(this.yaw, d.to, 15, dt);
     this.lookYaw = Math.sin((this.modeT - TELL) * 3.4) * 0.35;
     if (this.modeT > TELL + 1.55) {
       const near = this.distTo(p);
-      if (this.sinceSaw < 1.4 && near < 9) g.closeCall(this, near);
+      if (this.sinceSaw < 1.4 && near < 9 && this.awareness < 0.98) g.closeCall(this, near);
       if (Math.random() < 0.6) this.say(pick(['...must be the wind.', 'Hmm. Nothing.', 'Kinoseika... (My imagination)', '...cat?']), 1.5, 'grumble');
       const st = this.stepT;
       this.setMode('routine');
@@ -904,7 +906,7 @@ export class NPC {
       let rate = (0.75 + 2.3 * (1 - d / Math.max(1, this.visionRange()))) * this.diff.aware;
       const still = p.hsp < 0.25 && !p.action && !p.peeing;
       const mine = p.held && (p.held.owner === this.id || p.held.def.special);
-      if (still && !mine) rate *= 0.28; // freeze!
+      if (still && !mine) rate *= this.mode === 'lookback' ? 0.12 : 0.28; // freeze!
       else if (p.sneaking) rate *= 0.6;
       if (mine) rate *= 2.2;
       if (p.peeing || (p.action && p.action.kind === 'poop')) rate *= 2;
@@ -992,7 +994,7 @@ export class NPC {
     const g = this.g;
     if (this.fearT > 0) return;
     // three's company: past that, bystanders stay bystanders. And everyone gets a breather after a shove.
-    if (reason !== 'thief' && !this.def.officer && (g.graceT > 0 || g.chasers.size >= 2)) {
+    if (reason !== 'thief' && !this.def.officer && (g.graceT > 0 || g.chasers.size >= 3)) {
       if (this.mode !== 'watch') this.interrupt('watch', { act: 'point' });
       return;
     }

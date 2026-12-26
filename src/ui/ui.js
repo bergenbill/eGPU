@@ -155,7 +155,7 @@ export class UI {
     const k = (s) => s.split(' ').map((x) => `<span class="key">${x}</span>`).join('');
     const groups = [
       ['Getting about', [['Move', k('W A S D')], ['Run', k('Shift')], ['Sneak', k('C')], ['Jump, climb, leap off', k('Space')]]],
-      ['Hands', [['Grab, use, steal a hat, pull down trousers', k('E') + ' or click'], ['Throw at whatever the mouse is on', 'hold click, let go'], ['Eat, tear, drink, wash', k('R')]]],
+      ['Hands', [['Grab, use, steal a hat', k('E') + ' or click'], ['Throw at whatever the mouse is on', 'hold click, let go'], ['Eat, tear, wash, yank trousers', k('R')]]],
       ['Being horrible', [['Bark', k('Q')], ['Pee (hold, aim with the mouse)', k('Z')], ['Poop', k('X')], ['Slap your backside at them', k('T')]]],
       ['On a head', [['Steer them', k('W A S D')], ['Jump off', k('Space')]]],
       ['In a bus', [['Drive', k('W A S D')], ['Handbrake', k('Space')], ['Horn', k('Q')], ['Bail out', k('E')]]],

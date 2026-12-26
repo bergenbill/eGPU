@@ -888,7 +888,13 @@ export class Player {
         }
       };
       for (const it of g.items.items) if (it.state === 'hanging') test(it.pos.x, it.pos.y + it.h * 0.4, it.pos.z, it);
-      for (const f of g.fixtures) if (f.aimAt) test(f.aimAt.x, f.aimAt.y, f.aimAt.z, f);
+      for (const f of g.fixtures) {
+        if (f.aimAt) test(f.aimAt.x, f.aimAt.y, f.aimAt.z, f);
+        else if (f.onPee && f.type !== 'steam') {
+          tb = Math.max(tb, a.thing ? 0 : 0.75);
+          test(f.pos.x, (f.pos.y || 0) + (f.type === 'vending' ? 0.9 : 0.55), f.pos.z, f);
+        }
+      }
     } else {
       a.x = a.npc.pos.x;
       a.z = a.npc.pos.z;
@@ -1053,9 +1059,9 @@ export class Player {
     let r = null;
     const h = this.held;
     if (h) {
-      if (h.def.wear && !this.wearing) r = { label: `Wear the ${h.name.toLowerCase()}`, do: () => this.wear() };
+      if (c.wash && this.inWater && !h.heavy && !h.washed) r = { label: `Wash the ${h.name.toLowerCase()}`, do: () => this.washHeld() };
+      else if (h.def.wear && !this.wearing) r = { label: `Wear the ${h.name.toLowerCase()}`, do: () => this.wear() };
       else if (h.def.food || h.def.drink) r = { label: `${h.def.food ? 'Eat' : 'Drink'} the ${h.name.toLowerCase()}`, do: () => this.eat() };
-      else if (c.wash && this.inWater && !h.heavy) r = { label: `Wash the ${h.name.toLowerCase()}`, do: () => this.washHeld() };
       else if (h.def.tear) r = { label: `Tear up the ${h.name.toLowerCase()}`, do: () => this.tearHeld() };
     } else if (this.social && this.social.pants) {
       const n = this.social.n;
@@ -1110,7 +1116,7 @@ export class Player {
 
   // ------------------------------------------------------------------ grabbing
   // The hand travels to the thing, closes on it, and only then does it come along.
-  reachFor(p, dur, onContact) {
+  reachFor(p, dur, onContact = () => {}) {
     this.reach = { x: p.x, y: p.y, z: p.z, t: 0, dur, onContact, done: false };
   }
 
@@ -1275,6 +1281,7 @@ export class Player {
 
   // ------------------------------------------------------------------ hats
   wear() {
+    if (!this.held) return;
     const it = this.held;
     this.held = null;
     this.wearing = it;
@@ -1315,6 +1322,7 @@ export class Player {
   }
 
   eat() {
+    if (!this.held) return;
     const g = this.g;
     const it = this.held;
     const drink = !it.def.food;
@@ -1353,6 +1361,7 @@ export class Player {
   }
 
   washHeld() {
+    if (!this.held) return;
     const g = this.g;
     const it = this.held;
     this.startAction('wash', 0.9, {
@@ -1368,6 +1377,7 @@ export class Player {
   }
 
   tearHeld() {
+    if (!this.held) return;
     const it = this.held;
     this.startAction('tear', this.c.tearTime, {
       target: it, anim: 'tear', lockMove: true, onTick: () => this.tearTick(it.pos),
@@ -1415,11 +1425,30 @@ export class Player {
     from.z += 0.12;
     from.y += this.state === 'ride' ? 0 : 0.02;
     from.applyMatrix4(this.rig.root.matrixWorld);
-    // cursor distance = pressure
-    const d = clamp(dist2d(this.pos.x, this.pos.z, this.aim.gx ?? this.aim.x, this.aim.gz ?? this.aim.z), 0.9, 3.4);
-    const press = Math.min(1, this.bladder / 25) * (0.35 + d * 0.72);
-    const wob = Math.sin(g.time * 9) * 0.06;
-    const vel = v2.set(Math.sin(this.yaw + wob) * press, 1.7 + press * 0.16, Math.cos(this.yaw + wob) * press);
+    // It goes where the mouse is: pick an arc, then solve for the speed that lands it there.
+    const a = this.aim;
+    let tx = a.gx ?? a.x;
+    let tz = a.gz ?? a.z;
+    let ty = 0;
+    if (a.npc) {
+      tx = a.npc.pos.x;
+      tz = a.npc.pos.z;
+      ty = a.npc.pos.y + (from.y > a.npc.pos.y + 1.4 ? a.npc.height * 0.9 : 0.5);
+    } else if (a.thing) {
+      tx = a.x;
+      tz = a.z;
+      ty = a.y || 0;
+    }
+    const strength = Math.min(1, 0.25 + this.bladder / 30);
+    const d = clamp(dist2d(from.x, from.z, tx, tz), 0.35, 3.3) * strength;
+    const vy = 1.7 + d * 0.62;
+    const drop = Math.max(-0.35, from.y - ty);
+    const tf = (vy + Math.sqrt(Math.max(0.2, vy * vy + 42 * drop))) / 21;
+    const sp = d / tf;
+    const wob = Math.sin(g.time * 9) * 0.04;
+    const dir = Math.atan2(tx - from.x, tz - from.z);
+    const off = clamp(wrapAngle(dir - this.yaw), -0.7, 0.7);
+    const vel = v2.set(Math.sin(this.yaw + off + wob) * sp, vy, Math.cos(this.yaw + off + wob) * sp);
     g.stream(from, vel, dt, this);
   }
 

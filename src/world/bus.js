@@ -27,6 +27,7 @@ export class Bus {
     this.build();
     this.state = 'away';
     this.t = 5;
+    this.withItem = true;
     this.stopX = 15;
     this.speed = 0;
     this.yawV = 0;
@@ -169,7 +170,8 @@ export class Bus {
     if (!this.onRoad || this.state === 'driven' || p.state !== 'move') return null;
     if (Math.hypot(this.vel.x, this.vel.z) > 3 || this.damage >= 100) return null;
     if (this.gap(p.pos.x, p.pos.z) > 1.1 || p.pos.y > 1) return null;
-    return { label: 'Steal the bus!', bias: 3 };
+    if (p.held && this.g.inHideout(p.pos.x, p.pos.z)) return null; // you're unloading, not leaving
+    return { label: this.damage > 40 ? 'Steal what\'s left of the bus!' : 'Steal the bus!', bias: 3 };
   }
   interact(p) {
     const g = this.g;
@@ -201,6 +203,7 @@ export class Bus {
       drv.say('WAAAH!! MY BUS!!', 2.4, 'scream');
       drv.flop({ vel: new THREE.Vector3(s.x * 5, 5.2, s.z * 5), spin: { axis: new THREE.Vector3(s.z, 0, -s.x), rate: 6 }, cause: 'bus', min: 1.4, hat: true, after: (n) => n.perform([{ act: 'horror', dur: 1.2 }, { act: 'panicRun', dur: 6, speed: 5.4, go: () => [this.pos.x, this.pos.z], say: 'THAT\'S NOT HOW YOU— STOP!!' }]) });
     }
+    if (!this.passenger) this.depart();
     if (this.passenger) this.passenger.say(pick(['Driver...? You look different.', 'THERE\'S A MONKEY DRIVING!!', 'Is this the express?!']), 2.6, 'shout');
     g.audio.sfx('busStart', this.pos, 1);
     g.events.emit('hijack', {});
@@ -350,7 +353,7 @@ export class Bus {
       want = Math.min(9.5, Math.max(1.1, d * 0.8));
       if (d < 0.1) {
         this.state = 'stopped';
-        this.t = 28;
+        this.t = 22;
         this.vel.set(0, 0, 0);
         this.pitchV = 0.6;
         g.audio.sfx('busDoor', this.pos, 1);

@@ -9,7 +9,7 @@ export const TASKS = {
   // ------------------------------------------------------------------ Farmer Tanaka
   daikon: T("Pull up one of his prize daikon", "His field is north-west of the shops. Stand by a leafy top and press E. Heave!", 150, 'pulled', (e) => e.item.type === 'daikon', { who: 'farmer' }),
   scarecrow: T('Tear his scarecrow to bits', 'East edge of the field. Stand next to it and press R.', 200, 'scarecrowTorn', null, { who: 'farmer' }),
-  farmerPants: T('Pull his trousers down', "Sneak up behind him with empty hands (hold C), then press E. Works best when he's busy watering.", 300, 'pantsed', is('farmer'), { who: 'farmer' }),
+  farmerPants: T('Pull his trousers down', "Sneak up behind him with empty hands (hold C), then press R. Works best when he's busy watering.", 300, 'pantsed', is('farmer'), { who: 'farmer' }),
   farmerBees: T('Introduce him to some bees', "A beehive hangs in a tree near the field, and another by the shrine. Climb up and grab it, or knock it down, then throw it at him. Then keep moving.", 350, 'bees', is('farmer'), { who: 'farmer' }),
 
   // ------------------------------------------------------------------ Priest Sato
@@ -27,7 +27,7 @@ export const TASKS = {
   // ------------------------------------------------------------------ Dango lady
   grillPee: T('Put out her grill. The natural way.', 'The grill is outside the dango shop. Stand close, point the mouse at it and hold Z.', 300, 'grillOut', (e) => e.kind === 'pee', { who: 'dango' }),
   dangoSlip: T('Make her slip over', "Leave a puddle, a fish or a little present where she walks, then wait somewhere you can watch.", 250, 'slip', is('dango'), { who: 'dango' }),
-  dangoTug: T('Win a tug-of-war', "Let someone grab what you're holding, then tap E in time with the pulse to win it back.", 300, 'tugWon', null, { who: 'dango' }),
+  dangoTug: T('Win a tug-of-war', "Let someone grab what you're holding, then mash E and pull away to win it back.", 300, 'tugWon', null, { who: 'dango' }),
   fireworks: T('Grill some fireworks', 'There is a box of fireworks behind the shrine. Put it on her lit grill with E. Run.', 500, 'fireworks', null, { who: 'dango' }),
 
   // ------------------------------------------------------------------ Grandpa
@@ -201,7 +201,7 @@ export class TaskManager {
   handle(ev) {
     for (const c of this.pages.slice()) {
       for (const id of c.tasks) {
-        if (this.done.has(id) || !this.isVisible(id)) continue;
+        if (this.done.has(id)) continue;
         const t = TASKS[id];
         if (!t.on.includes(ev.type)) continue;
         if (t.char && t.char !== this.char) continue;

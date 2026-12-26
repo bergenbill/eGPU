@@ -1011,7 +1011,7 @@ class HatStand extends Fixture {
     this.hatItem = null;
   }
   useInfo(p, item) {
-    if (!item.def.hat || this.hatItem || !this.near(p, 1.25, 0.6)) return null;
+    if (!item.def.hat || this.hatItem || !this.near(p, 1.25, 1.4)) return null;
     return { label: `Put the ${item.name.toLowerCase()} on the Jizo statue` };
   }
   use(p, item) {
