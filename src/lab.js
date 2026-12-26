@@ -1,0 +1,34 @@
+// Look-development stage: used by tests/lab.mjs to pose characters in isolation. Not part of the game bundle.
+import * as THREE from 'three';
+import { HumanRig } from './rig/human.js';
+import { AnimalRig } from './rig/animal.js';
+import { LOOKS } from './rig/looks.js';
+import { buildHatMesh } from './rig/wardrobe.js';
+import * as G from './render/geom.js';
+
+const canvas = document.createElement('canvas');
+document.body.style.margin = 0;
+document.body.appendChild(canvas);
+const W = window.innerWidth;
+const H = window.innerHeight;
+const r = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, preserveDrawingBuffer: true });
+r.setSize(W, H);
+r.shadowMap.enabled = true;
+r.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#cfe0d8');
+const hemi = new THREE.HemisphereLight('#dfe6f6', '#a8a58c', 1.75);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff3da', 1.75);
+sun.position.set(-6, 11, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: '#b9cb93' }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 200);
+window.LAB = { THREE, scene, cam, HumanRig, AnimalRig, LOOKS, buildHatMesh, G, render: () => r.render(scene, cam), env: { ground: () => 0, resolve() {} } };
