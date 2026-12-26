@@ -288,7 +288,6 @@ class Vending extends Fixture {
       g.noise(this.pos.x, this.pos.z, 16, 'alarm', this);
       g.mischief('shortCircuit', this.pos, { points: 260, label: 'SHORT CIRCUIT!', loud: true });
       g.events.emit('vendPee', { f: this });
-      g.stirPlayer && g.stirPlayer(this);
     }
   }
   update(dt) {

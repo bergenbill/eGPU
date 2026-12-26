@@ -89,7 +89,7 @@ export class CameraRig {
     this.yaw = 0;
     this.yawTarget = 0;
     this.user = 1; // player's own zoom preference
-    this.zoom = 15.5;
+    this.zoom = 12.5;
     this.pitch = 0.62;
     this.pitchT = 0.62;
     this.mood = { sneak: 0, chase: 0, drive: 0, tension: 0 };
@@ -141,7 +141,7 @@ export class CameraRig {
     const m = this.mood;
     const high = clamp(focus.y / 5, 0, 1);
     if (!this.orbit) {
-      const base = 15 * (1 - m.sneak * 0.13 - m.tension * 0.1 + m.chase * 0.15 + m.drive * 0.75 + high * 0.28);
+      const base = 12.2 * (1 - m.sneak * 0.13 - m.tension * 0.1 + m.chase * 0.2 + m.drive * 1.1 + high * 0.28);
       this.zoom = damp(this.zoom, base * this.user, 2.6, dt);
       this.pitchT = 0.6 - m.tension * 0.05 + high * 0.1 + m.drive * 0.08;
     }
@@ -185,14 +185,27 @@ export class CameraRig {
   updateOccluders(points, dt) {
     const cam = this.camera.position;
     const now = new Set();
-    for (const p of points) {
+    this.occT = this.occT || new Map();
+    // one sight line per frame, remembered for a moment: cheap, and it doesn't flicker
+    this.occI = ((this.occI || 0) + 1) % points.length;
+    for (const [o, t] of this.occT) {
+      if (t - dt <= 0) this.occT.delete(o);
+      else {
+        this.occT.set(o, t - dt);
+        now.add(o);
+      }
+    }
+    for (const p of [points[this.occI], points[0]]) {
       const dir = this._v.copy(p).sub(cam);
       const dist = dir.length();
       this.ray.set(cam, dir.normalize());
       this.ray.far = dist - 0.4;
       for (const o of this.occluders) {
         if (now.has(o) || !o.userData.box || !this.ray.ray.intersectsBox(o.userData.box)) continue;
-        if (this.ray.intersectObject(o, true).length) now.add(o);
+        if (this.ray.intersectObject(o, true).length) {
+          now.add(o);
+          this.occT.set(o, 0.22);
+        }
       }
     }
     for (const o of this.occluders) {

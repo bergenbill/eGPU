@@ -187,6 +187,35 @@ export class NPC {
     if (this.peace <= 0 && !this.ruined) this.breaking = true;
   }
 
+  // Overnight, they forgive. Mostly.
+  newDay() {
+    this.rig.endLimp();
+    this.peace = 100;
+    this.ruined = false;
+    this.breaking = false;
+    this.log = [];
+    this.kinds.clear();
+    this.grudge = 0;
+    this.awareness = 0;
+    this.poopy = 0;
+    this.clean();
+    this.clearFace();
+    this.rig.setTrousersDown(false);
+    this.active = true;
+    this.root.visible = true;
+    this.setMode('routine');
+    const home = this.def.homeAt || this.g.poi[this.def.home];
+    this.pos.set(home[0], 0, home[1]);
+    this.prev.copy(this.pos);
+    this.vel.set(0, 0, 0);
+    if (this.look.hat && !this.hat) {
+      const it = this.g.items.items.find((i) => i.isHatOf === this && i.state !== 'gone' && !i.stashed && i.state !== 'held');
+      if (it) this.wearHat(it);
+    }
+    this.stepI = 0;
+    this.stepPhase = 'go';
+  }
+
   // ------------------------------------------------------------------ mode plumbing
   setMode(mode, data = {}) {
     if (this.mode === 'chase' && !['chase', 'lunge', 'alert'].includes(mode)) this.g.onChaseEnd(this);
@@ -577,11 +606,27 @@ export class NPC {
     return ['peer'];
   }
 
+  // Arms folded, or hands to the cheeks. Hang around too close and it turns into shooing.
   do_watch(dt) {
-    const p = this.g.player;
+    const g = this.g;
+    const p = g.player;
+    const w = this.data;
     this.face(p.pos.x, p.pos.z, dt, 7);
-    if (this.modeT > 2.2 || this.sinceSaw > 1.2) this.setMode('routine');
-    return ['armsCrossed'];
+    const d = this.distTo(p);
+    const near = d < 2.3 && !p.unreachable && p.state === 'move';
+    w.near = near ? (w.near || 0) + dt : Math.max(0, (w.near || 0) - dt);
+    if (w.near > 0.9 && !w.shooed) {
+      w.shooed = true;
+      this.say('shoo', 1.7);
+      this.setIcon(null, 0);
+    }
+    if (w.near > 2.9 && g.graceT <= 0) {
+      this.alarm('shoo');
+      return null;
+    }
+    const long = w.act ? 2.6 : 2.2;
+    if ((this.modeT > long && !near) || this.sinceSaw > 1.2) this.setMode('routine');
+    return [w.act && this.modeT < 2.2 ? w.act : w.shooed && near ? 'fist' : 'armsCrossed'];
   }
 
   do_investigate(dt) {
@@ -918,13 +963,27 @@ export class NPC {
     this.noticeCD = 2.6;
     const d = this.distTo(p);
     g.events.emit('spotted', { npc: this });
-    const caughtInAct = p.peeing || (p.action && ['poop', 'tear', 'rummage', 'pull'].includes(p.action.kind));
-    if (mine || caughtInAct || (p.held && p.held.owner && g.heat >= 0.8) || this.grudge >= 1 || g.heat >= 1.6 || (this.def.officer && g.heat >= 1)) this.alarm(mine ? 'thief' : 'shoo');
-    else {
+    const rude = p.peeing || (p.action && p.action.kind === 'poop');
+    const wrecking = p.action && ['tear', 'rummage', 'pull'].includes(p.action.kind);
+    const loot = p.held && p.held.owner && g.heat >= 0.8;
+    const cross = this.grudge >= 1 || g.heat >= 1.8;
+    const law = this.def.officer && (g.heat >= 1 || rude || wrecking || loot);
+    if (mine || law || (cross && d < 9) || (wrecking && d < 5)) this.alarm(mine ? 'thief' : 'shoo');
+    else if (rude) {
+      // not their problem, but they'll be telling people about it
+      this.interrupt('watch', { act: pick(['horror', 'point', 'holdNose']) });
+      this.say(pick(['Is it... is it going right THERE?', 'Nature is disgusting.', 'Oh no. Oh NO.', "I'm trying to have a nice day!", 'There are toilets!!']), 2.2, 'shout');
+      this.setIcon('!', 1.2);
+    } else if (loot || wrecking) {
+      this.interrupt('watch', { act: 'point' });
+      this.say(pick(['Thief! THIEF!', "That's not yours!", 'Dorobou!! (Thief!)']), 1.9, 'shout');
+      g.heat = Math.min(3, g.heat + 0.15);
+      const o = g.npcById(p.held && p.held.owner);
+      if (o && o !== this) o.hear(p.pos.x, p.pos.z, 'bark', p, 0.5);
+    } else {
       this.setIcon('?', 1.2);
       if (Math.random() < 0.5) this.say('spot', 1.8);
-      if (d < 2.6 && !p.unreachable) this.alarm('shoo');
-      else this.interrupt('watch');
+      this.interrupt('watch', {});
     }
   }
 
@@ -932,6 +991,11 @@ export class NPC {
   alarm(reason) {
     const g = this.g;
     if (this.fearT > 0) return;
+    // three's company: past that, bystanders stay bystanders. And everyone gets a breather after a shove.
+    if (reason !== 'thief' && !this.def.officer && (g.graceT > 0 || g.chasers.size >= 2)) {
+      if (this.mode !== 'watch') this.interrupt('watch', { act: 'point' });
+      return;
+    }
     if (!this.interrupt('alert', { reason })) return;
     this.setIcon('!', 1.4);
     g.audio.sfx('alarm', this.pos, 1);
@@ -1111,6 +1175,9 @@ export class NPC {
     g.shake(0.4);
     g.score.breakCombo();
     g.events.emit('caughtBy', { npc: this });
+    g.graceT = 4.5;
+    for (const o of [...g.chasers]) if (o !== this && !o.def.officer) o.setMode('watch', {});
+    this.grudge = Math.max(0, this.grudge - 1);
     this.say('shoo', 1.6);
     this.rig.sPel.kick(3, -7);
     this.setMode('giveup', { x: p.pos.x, z: p.pos.z });
@@ -1208,8 +1275,11 @@ export class NPC {
     if (!sees) return false;
     this.grudge = Math.min(3, this.grudge + (mine ? 0.8 : 0.35));
     if (this.mode === 'chase' || this.mode === 'alert') return true;
-    if (this.canSee(true) && (mine || g.heat >= 1.1 || this.def.officer)) this.alarm(mine ? 'thief' : 'shoo');
-    else {
+    if (this.canSee(true) && (mine || this.def.officer || (g.heat >= 1.8 && this.grudge >= 1))) this.alarm(mine ? 'thief' : 'shoo');
+    else if (this.canSee(true)) {
+      this.interrupt('watch', { act: pick(['point', 'horror', 'shrug']) });
+      this.setIcon('!', 1.2);
+    } else {
       this.setIcon('!', 1.2);
       this.interrupt('investigate', { x: pos.x, z: pos.z, run: true, dur: 2.4 });
     }
@@ -1673,7 +1743,13 @@ export class NPC {
   collide() {
     const g = this.g;
     g.world.resolve(this.pos, this.radius, 0.55);
-    this.pos.y = g.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1, 0.55);
+    this.pos.y = g.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.1 + (this.wade || 0), 0.55);
+    // up to the knees in it, unless they're sitting in the bath already
+    const w = this.pos.y < 0.15 ? g.world.waterAt(this.pos.x, this.pos.z) : null;
+    const bathing = this.mode === 'routine' && this.stepPhase === 'do' && this.curStep.bath;
+    const deep = !w || w.tiny || bathing || this.isDown ? 0 : w.type === 'paddy' ? 0.14 : 0.4;
+    this.wade = damp(this.wade || 0, deep, 7, 1 / 60);
+    this.pos.y -= this.wade;
   }
 
   goTo(x, z, speed, dt, arrive = 0.4, chasing = false) {

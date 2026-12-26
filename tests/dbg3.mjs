@@ -1,0 +1,10 @@
+import { boot } from './harness.mjs';
+const t = await boot({ w: 900, h: 560 });
+await t.ev(() => { start(); document.getElementById('titlecard').className = ''; at(0, -34, Math.PI); run(1.2); });
+await t.page.waitForTimeout(500);
+await t.shot('d1');
+await t.ev(() => run(1.5));
+await t.page.waitForTimeout(500);
+await t.shot('d2');
+console.log(JSON.stringify(await t.ev(() => { const o = []; for (const i of G.items.items) if (i.type === 'lantern') { const m = i.mesh.children[0].children[1]; o.push([i.state, i.pos.toArray().map((x) => +x.toFixed(1)), m && m.visible, i.mesh.children.map((c) => c.visible), m && m.material.opacity, m && m.material.transparent, m.material.depthWrite]); } return o; })));
+await t.close();

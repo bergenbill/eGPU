@@ -26,7 +26,7 @@ export class Bus {
     g.fixtureRoot.add(this.root);
     this.build();
     this.state = 'away';
-    this.t = 14;
+    this.t = 5;
     this.stopX = 15;
     this.speed = 0;
     this.yawV = 0;
@@ -178,6 +178,12 @@ export class Bus {
     this.solid(false);
     p.action = null;
     p.reach = null;
+    // whatever you were dragging rides in the back
+    if (p.held && p.held.heavy) {
+      this.cargo = p.held;
+      p.putDown(true);
+      this.cargo.rodeBus = true;
+    }
     p.state = 'drive';
     p.vel.set(0, 0, 0);
     this.hijackT = 0;
@@ -207,6 +213,13 @@ export class Bus {
   bail() {
     const g = this.g;
     const p = g.player;
+    if (this.cargo) {
+      const it = this.cargo;
+      this.cargo = null;
+      this.local(-1.9, 0.5, -0.8, it.pos);
+      it.release(new THREE.Vector3(this.vel.x * 0.3, 2, this.vel.z * 0.3));
+      it.mesh.visible = true;
+    }
     this.state = 'loose';
     this.t = 0;
     const s = this.local(-1, 0, 0, v2).sub(this.pos).normalize();
@@ -233,6 +246,16 @@ export class Bus {
       return;
     }
     this.root.visible = true;
+    if (this.cargo) {
+      const it = this.cargo;
+      this.local(0.05, 0.55, -1.5, it.pos);
+      it.state = 'rest';
+      it.sleeping = true;
+      it.yaw = this.yaw;
+      it.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+      it.mesh.position.copy(it.pos);
+      it.mesh.quaternion.copy(it.quat);
+    }
     const drv = g.npcById('driver');
     if (this.state === 'driven') this.drive(dt);
     else if (this.state === 'loose') this.coast(dt);
@@ -327,7 +350,7 @@ export class Bus {
       want = Math.min(9.5, Math.max(1.1, d * 0.8));
       if (d < 0.1) {
         this.state = 'stopped';
-        this.t = 9;
+        this.t = 28;
         this.vel.set(0, 0, 0);
         this.pitchV = 0.6;
         g.audio.sfx('busDoor', this.pos, 1);
@@ -345,7 +368,7 @@ export class Bus {
       want = 9.5;
       if (this.pos.x < -95) {
         this.state = 'away';
-        this.t = 48 + Math.random() * 20;
+        this.t = 16 + Math.random() * 12;
         this.solid(false);
         return;
       }

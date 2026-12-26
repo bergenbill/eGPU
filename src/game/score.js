@@ -27,7 +27,7 @@ export class Score {
     const pts = Math.max(5, Math.round(base * this.mult * factor / 5) * 5);
     this.points += pts;
     if (this.combo > this.bestCombo) this.bestCombo = this.combo;
-    if (pos) g.ui.floatText(pos, `+${pts}`, label, this.combo);
+    if (pos) g.ui.floatText(pos, g.mode === 'story' ? '' : `+${pts}`, label, this.combo);
     if (this.combo > 1) {
       g.audio.sfx('combo', null, this.combo);
       g.events.emit('combo', { n: this.combo });
@@ -35,9 +35,8 @@ export class Score {
     return pts;
   }
 
-  addFlat(pts, label) {
+  addFlat(pts) {
     this.points += pts;
-    this.g.ui.bigText(`+${pts}`, label);
   }
 
   breakCombo() {
@@ -53,7 +52,7 @@ export class Score {
         if (this.combo >= 4) {
           const bonus = this.combo * 25;
           this.points += bonus;
-          this.g.ui.bigText(`+${bonus}`, `${this.combo}× combo bonus!`);
+          this.g.ui.toast(`${this.combo} pranks in a row!`, 'gold', 2200, 'combo');
         }
         this.combo = 0;
         this.mult = 1;

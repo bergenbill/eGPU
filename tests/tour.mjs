@@ -1,39 +1,17 @@
-import { open } from './harness.mjs';
-const season = process.argv[2] || 'autumn';
-const char = process.argv[3] || 'monkey';
-const only = process.argv[4];
-const h = await open({ width: 1280, height: 800 });
-const { page } = h;
-await page.evaluate(([season, char]) => {
-  const g = window.__game;
-  g._start({ mode: 'story', char, season });
-  g.debugHold = true;
-  window.step = (s) => { for (let t = 0; t < s; t += 1 / 30) { g.update(1 / 30); g.input.endFrame(); } };
-  window.step(1);
-}, [season, char]);
-const spots = [
-  ['hideout', -48.2, 30.8, 0],
-  ['farm', -40, -18, 0],
-  ['shrine', 0, -44, 0],
-  ['shotengai', 0, -22, 0],
-  ['onsen', 38, -36.5, 0],
-  ['grandma', 38, -12, 0],
-  ['busstop', 14, 2, 0],
-  ['park', 16, 18, 0],
-  ['paddies', -25, 6, 0],
-];
-for (const [name, x, z, yaw] of spots) {
-  if (only && only !== name) continue;
-  await page.evaluate(([x, z, yaw]) => {
-    const g = window.__game;
-    g.player.teleport(x, z);
-    g.player.yaw = yaw;
-    g.rig.yawTarget = yaw; g.rig.yaw = yaw;
-    g.rig.snap(g.player.pos);
-    window.step(1.2);
-  }, [x, z, yaw]);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await h.shot(`tour-${season}-${name}`);
+// node tests/tour.mjs <group>: screenshots of each corner of town
+import { boot } from './harness.mjs';
+const SPOTS = {
+  a: [['nest', -50, 33, 2.6], ['farm', -40, -18, 0], ['paddies', -24, 12, 0], ['shrine', 0, -42, Math.PI]],
+  b: [['gate', 0, -34, Math.PI], ['fish', -6.5, -22, 0], ['dangoshop', -5, -13, 0], ['ramen', 7, -24, 0]],
+  c: [['koban', 8, -9, 0], ['busstop', 13, 7, 0], ['park', 18, 22, 0], ['pond', 26, 28, 0]],
+  d: [['onsen', 41, -38, 0], ['grandma', 40, -10, 0], ['road', -14, 1, 0], ['bambooeast', 34, 8, 0]],
+};
+const grp = process.argv[2] || 'a';
+const t = await boot({ w: 1100, h: 660 });
+await t.ev(() => start());
+for (const [name, x, z, yaw] of SPOTS[grp]) {
+  await t.ev(([x, z, yaw]) => { document.getElementById('titlecard').className = ''; at(x, z, yaw); run(1.2); }, [x, z, yaw]);
+  await t.shot('t_' + name);
 }
-console.log(h.errors.filter((e) => !e.includes('ERR_FAILED')).join('\n'));
-await h.close();
+if (t.errors.length) console.log(grp, t.errors);
+await t.close();

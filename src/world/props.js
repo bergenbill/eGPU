@@ -645,20 +645,17 @@ export function powerPole(T, x, z) {
   T.world.addCircle({ x, z, r: 0.18, top: 6.6, climb: 'pole', tag: 'pole', perch: { x, y: 6.45, z } });
 }
 
-export const lineMat = () => mat('#6b6760');
+// Telephone wires: a single inked line each, however close the camera gets.
 export function wires(T, pts, y) {
-  const m = mat('#6b6760');
+  const m = new THREE.LineBasicMaterial({ color: '#6b6760', transparent: true, opacity: 0.6 });
   for (let k = 0; k < 3; k++) {
     for (let i = 0; i < pts.length - 1; i++) {
       const a = new THREE.Vector3(pts[i][0], y - k * 0.24, pts[i][1] + (k - 1) * 0.35);
       const b = new THREE.Vector3(pts[i + 1][0], y - k * 0.24, pts[i + 1][1] + (k - 1) * 0.35);
       const mid = a.clone().lerp(b, 0.5);
       mid.y -= 0.9;
-      const geo = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 14, 0.018, 4);
-      const t = new THREE.Mesh(geo, m);
-      t.castShadow = false;
-      t.userData.noAO = true;
-      T.add(t);
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.QuadraticBezierCurve3(a, mid, b).getPoints(18)), m);
+      T.root.add(l);
     }
   }
 }

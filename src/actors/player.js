@@ -342,9 +342,9 @@ export class Player {
       if (!n.active || n.ghost || n.isDown) continue;
       const dx = this.pos.x - n.pos.x;
       const dz = this.pos.z - n.pos.z;
-      const d = Math.hypot(dx, dz);
+      const d = Math.hypot(dx, dz) || 0.01;
       const rr = this.radius + n.radius - 0.06;
-      if (d < rr && d > 1e-4 && this.pos.y < n.pos.y + n.height * 0.8) {
+      if (d < rr && this.pos.y < n.pos.y + n.height * 0.8) {
         this.pos.x = n.pos.x + (dx / d) * rr;
         this.pos.z = n.pos.z + (dz / d) * rr;
         n.bumped(this);

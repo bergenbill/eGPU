@@ -1,0 +1,11 @@
+import { boot } from './harness.mjs';
+const t = await boot({ w: 900, h: 560 });
+const f = () => { const l = G.items.items.find((i) => i.type === 'lantern' && Math.abs(i.pos.z + 30) < 1); const m = l.mesh.children[0].children[1]; const mm = m.material; return { info: G.renderer.info.render.calls, wm: m.matrixWorld.elements.map((x) => +x.toFixed(2)), side: mm.side, vis: mm.visible, dt: mm.depthTest, uuid: mm.uuid.slice(0, 5), same: G.items.items.filter((i) => i.type === 'lantern').length, bs: m.geometry.boundingSphere && [m.geometry.boundingSphere.radius, m.geometry.boundingSphere.center.toArray()], opacity: mm.opacity, em: mm.emissive.getHexString(), lights: G.scene.children.filter((c) => c.isLight).length, nan: Array.from(m.geometry.attributes.position.array).some((x) => !isFinite(x)), nnan: Array.from(m.geometry.attributes.normal.array).some((x) => !isFinite(x)), range: m.geometry.drawRange, layers: m.layers.mask }; };
+await t.ev(() => { start(); at(0, -34, Math.PI); run(1.2); });
+await t.shot('d1');
+console.log(JSON.stringify(await t.ev(f)));
+await t.shot('d2');
+await t.ev(() => { const l = G.items.items.find((i) => i.type === 'lantern' && Math.abs(i.pos.z + 30) < 1); const m = l.mesh.children[0].children[1]; m.frustumCulled = false; });
+await t.shot('d3');
+console.log(t.errors);
+await t.close();

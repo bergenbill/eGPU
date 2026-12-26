@@ -44,8 +44,9 @@ export class Music {
     this.audio = audio;
     this.ready = false;
     this.state = 'idle';
-    this.level = { explore: 0, sneak: 0, chase: 0, idle: 1 };
-    this.target = { explore: 0, sneak: 0, chase: 0, idle: 1 };
+    this.level = { explore: 0, sneak: 0, chase: 0, idle: 1, tense: 0 };
+    this.target = { explore: 0, sneak: 0, chase: 0, idle: 1, tense: 0 };
+    this.phrase = 0;
     this.step16 = 0;
     this.nextT = 0;
     this.bpm = 92;
@@ -75,7 +76,7 @@ export class Music {
       if (m <= 78) this.sham.set(m, pluckBuffer(ctx, mtof(m), 0.9, 0.991, 0.75));
     }
     this.layers = {};
-    for (const k of ['explore', 'sneak', 'chase', 'idle']) {
+    for (const k of ['explore', 'sneak', 'chase', 'idle', 'tense']) {
       const gn = ctx.createGain();
       gn.gain.value = 0;
       gn.connect(a.musicBus);
@@ -210,6 +211,15 @@ export class Music {
     else if (m.active) t.explore = 1;
     else t.idle = 1;
     if (m.chase) t.explore = 0.35;
+    // somebody's listening: the tune holds its breath
+    const q = m.chase ? 0 : Math.max(0, Math.min(1, ((m.tension || 0) - 0.22) / 0.6));
+    t.tense = q;
+    t.explore *= 1 - q;
+    t.idle *= 1 - q;
+    if (m.drive) {
+      t.explore = 0;
+      t.chase = Math.max(t.chase, 0.7);
+    }
     this.target = t;
     this.scale = m.chase || m.sneak || m.tense ? IN : YO;
   }
@@ -231,6 +241,9 @@ export class Music {
       [0, 2, 4, 5, 7].forEach((d, i) => this.pluck(this.koto, scaleNote(YO, d + 3), now + i * 0.08, 0.5, bus));
     } else if (kind === 'caught') {
       [4, 3, 1, 0].forEach((d, i) => this.pluck(this.sham, scaleNote(IN, d, ROOT - 12), now + i * 0.18, 0.5, bus));
+    } else if (kind === 'ruined') {
+      [7, 5, 4, 2, 0].forEach((d, i) => this.pluck(this.sham, scaleNote(IN, d, ROOT - 12), now + i * 0.13, 0.5, bus));
+      this.pluck(this.koto, scaleNote(IN, 0, ROOT - 12), now + 0.8, 0.7, bus);
     } else if (kind === 'escape') {
       [0, 2, 4].forEach((d, i) => this.pluck(this.sham, scaleNote(YO, d + 3), now + i * 0.06, 0.4, bus));
     }
@@ -248,7 +261,7 @@ export class Music {
       this.layers[k].gain.setTargetAtTime(this.level[k] * (k === 'chase' ? 0.9 : 0.8), now, 0.05);
     }
     const chase = this.level.chase > 0.3;
-    this.bpm += ((chase ? 138 : 92) - this.bpm) * Math.min(1, dt * 0.8);
+    this.bpm += ((chase ? 142 : 92 + this.level.tense * 14) - this.bpm) * Math.min(1, dt * 0.8);
     const s16 = 60 / this.bpm / 4;
     if (this.nextT < now - 0.5) this.nextT = now + 0.05;
     while (this.nextT < now + 0.12) {
@@ -285,6 +298,18 @@ export class Music {
       const pattern = [0, 2, 4, 2, 5, 4, 2, 1];
       const deg = pattern[(s + (this.bar % 2) * 3) % 8] + (this.bar % 4 === 2 ? 1 : 0) + 3;
       this.pluck(this.sham, scaleNote(IN, deg, ROOT - 12), t, 0.3, this.layers.chase);
+    }
+    // tense: a creeping pizzicato that tightens as they get closer to turning round
+    if (this.level.tense > 0.05) {
+      const q = this.level.tense;
+      const every = q > 0.75 ? 2 : 4;
+      if (s % every === 0) {
+        const line = [0, 1, 0, 2, 1, 3, 2, 4];
+        const deg = line[((s / every) | 0) % 8] + (this.bar % 2);
+        this.pluck(this.sham, scaleNote(IN, deg, ROOT - 12), t, 0.16 + q * 0.2, this.layers.tense);
+      }
+      if (s === 0) this.pluck(this.koto, scaleNote(IN, 0, ROOT - 12), t, 0.34, this.layers.tense);
+      if (q > 0.6 && s === 12) this.pluck(this.koto, scaleNote(IN, 6), t, 0.14, this.layers.tense);
     }
     // idle: occasional shakuhachi phrase
     if (this.level.idle > 0.3 && s === 0 && this.bar % 3 === 0 && Math.random() < 0.5) {

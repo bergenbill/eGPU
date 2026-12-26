@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, cyl, sphere, blob, cone, prism, torus, revolve, slab, group, fuse, bakeStatic } from '../render/geom.js';
-import { vcMat } from '../render/materials.js';
+import { mat, vcMat } from '../render/materials.js';
 import { COMMON as C } from './palette.js';
 import * as P from './props.js';
 
@@ -33,6 +33,7 @@ export class TownBuilder {
     this.breakables = [];
     this.sway = [];
     this.glints = [];
+    this.strings = [];
     this.bare = []; // rectangles where nothing should sprout
   }
   add(o) {
@@ -404,15 +405,19 @@ function shotengai(T) {
       const u = -1 + i / 5;
       line.push(new THREE.Vector3(u * 5.1, 3.05 + u * u * 0.4, z));
     }
-    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 20, 0.014, 4), P.lineMat());
-    m.castShadow = false;
-    T.add(m);
-    for (const x of z === -12.2 ? [0] : [-1.7, 1.7]) T.item('lantern', x, 2.62, z, null, { state: 'hanging' });
+    // each string fades as a set when it's hanging between you and the action
+    const wm = new THREE.LineBasicMaterial({ color: '#6b6760', transparent: true });
+    const fm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide });
+    T.root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.CatmullRomCurve3(line).getPoints(30)), wm));
+    for (const x of z === -12.2 ? [0] : [-2.55, 2.55]) T.item('lantern', x, 2.66 + (x / 5.1) ** 2 * 0.4, z, null, { state: 'hanging' });
+    const flags = group();
     for (let i = -4; i <= 4; i++) {
-      if (z === -12.2 ? i === 0 : Math.abs(i) === 2 || i === -1 || i === 1) continue;
+      if (z === -12.2 ? i === 0 : Math.abs(i) === 3) continue;
       const x = i * 0.95;
-      T.add(slab([[-0.13, 0], [0.13, 0], [0, -0.26]], 0.012, [pal.maple[0], '#efe0b8', '#8fb0b5', '#d9a08e'][(i + 8) % 4], { x, y: 3.04 + (x / 5.1) ** 2 * 0.4, z, bevel: 0 }));
+      flags.add(slab([[-0.13, 0], [0.13, 0], [0, -0.26]], 0.012, [pal.maple[0], '#efe0b8', '#8fb0b5', '#d9a08e'][(i + 8) % 4], { x, y: 3.04 + (x / 5.1) ** 2 * 0.4, z, bevel: 0 }));
     }
+    T.addDyn(fuse(flags, { material: fm }));
+    T.strings.push({ z, mats: [wm, fm], k: 1 });
   }
   // planters you can hide in
   for (const [x, z] of [[3.75, -25.2], [-3.75, -31], [3.75, -15.6], [-3.75, -11.4]]) {
@@ -1203,10 +1208,21 @@ function paddies(T) {
     const ripe = pal.id === 'autumn';
     const blade = ripe ? '#d8b965' : pal.id === 'spring' ? '#a2c67a' : '#86b062';
     const tg = group();
+    // hundreds of these, so each one is a handful of triangles
+    const stalk = new THREE.ConeGeometry(0.035, 0.52, 4, 1, true);
+    const ear = new THREE.OctahedronGeometry(0.052, 1);
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * 6.28;
-      tg.add(cone(0.035, 0.52, k % 2 ? blade : P.shade(blade, 1.1), { x: Math.cos(a) * 0.05, y: 0.24, z: Math.sin(a) * 0.05, rz: -Math.cos(a) * 0.36, rx: Math.sin(a) * 0.36, seg: 4 }));
-      if (ripe) tg.add(sphere(0.045, '#e6cd86', { x: Math.cos(a) * 0.17, y: 0.44, z: Math.sin(a) * 0.17, sy: 1.6, rz: -Math.cos(a) * 1.2 }));
+      const s = new THREE.Mesh(stalk, mat(k % 2 ? blade : P.shade(blade, 1.1)));
+      s.position.set(Math.cos(a) * 0.05, 0.24, Math.sin(a) * 0.05);
+      s.rotation.set(Math.sin(a) * 0.36, 0, -Math.cos(a) * 0.36);
+      tg.add(s);
+      if (!ripe) continue;
+      const e = new THREE.Mesh(ear, mat('#e6cd86'));
+      e.position.set(Math.cos(a) * 0.17, 0.44, Math.sin(a) * 0.17);
+      e.scale.y = 1.6;
+      e.rotation.z = -Math.cos(a) * 1.2;
+      tg.add(e);
     }
     const src = fuse(tg).userData.mesh.geometry;
     const inst = new THREE.InstancedMesh(src, vcMat(), spots.length);

@@ -1,5 +1,6 @@
 // Procedural sound effects via WebAudio. No audio files needed.
 import { clamp } from '../core/math.js';
+import { SLAPSTICK } from './slapstick.js';
 
 export class AudioEngine {
   constructor() {
@@ -146,6 +147,10 @@ export class AudioEngine {
     if (!d) return;
     const t = now + 0.005;
     const r = Math.random();
+    if (SLAPSTICK[name]) {
+      SLAPSTICK[name](this, d, t);
+      return;
+    }
     switch (name) {
       case 'step':
         this.noise(d, t, 0.06, 'lowpass', 900, 400, 1, 0.12);
@@ -471,42 +476,124 @@ export class AudioEngine {
     }
   }
 
-  // Simlish-style gibberish voices for townsfolk.
+  // One engine note, bent by how hard it's working.
+  engine(level, pos, driven) {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    if (!this.eng) {
+      if (level <= 0) return;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 300;
+      const a = ctx.createOscillator();
+      const b = ctx.createOscillator();
+      a.type = 'sawtooth';
+      b.type = 'square';
+      a.connect(lp);
+      b.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxBus);
+      a.start();
+      b.start();
+      this.eng = { g, lp, a, b };
+    }
+    const e = this.eng;
+    let v = level > 0 ? 0.05 + level * 0.09 : 0;
+    if (pos && !driven) v *= Math.pow(clamp(1 - Math.hypot(pos.x - this.listener.x, pos.z - this.listener.z) / 42, 0, 1), 1.6);
+    const f = 38 + level * 62;
+    e.g.gain.setTargetAtTime(v, t, 0.08);
+    e.a.frequency.setTargetAtTime(f, t, 0.07);
+    e.b.frequency.setTargetAtTime(f * 0.502, t, 0.07);
+    e.lp.frequency.setTargetAtTime(240 + level * 820, t, 0.08);
+  }
+
+  // Gibberish voices for townsfolk, now with a much wider emotional range.
   voice(pitch, mood, pos) {
     if (!this.ready) return;
-    const d = this.out(pos, mood === 'shout' ? 1 : 0.7, 40);
+    const loud = mood === 'shout' || mood === 'scream';
+    const d = this.out(pos, loud ? 1 : 0.7, loud ? 50 : 40);
     if (!d) return;
     const ctx = this.ctx;
-    const base = 170 * pitch * (mood === 'shout' ? 1.35 : mood === 'grumble' ? 0.8 : 1);
-    const n = mood === 'shout' ? 3 : 2 + Math.floor(Math.random() * 3);
-    let t = ctx.currentTime + 0.01;
+    let dest = d;
+    if (mood === 'muffled') {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 520;
+      lp.connect(d);
+      dest = lp;
+    }
+    const base = 170 * pitch;
     const vowels = [[730, 1090], [270, 2290], [300, 870], [530, 1840], [570, 840]];
-    for (let i = 0; i < n; i++) {
-      const dur = mood === 'shout' ? 0.12 : 0.09 + Math.random() * 0.05;
+    // one syllable: pitch contour through two formants
+    const syl = (t, dur, f, vw, peak, vib = 0) => {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
-      let f = base * (1 + (Math.random() - 0.5) * 0.3);
-      if (mood === 'happy') f *= 1 + i * 0.08;
-      if (mood === 'grumble') f *= 1 - i * 0.07;
-      if (mood === 'shout' && i === n - 1) f *= 1.25;
-      o.frequency.setValueAtTime(f, t);
-      o.frequency.linearRampToValueAtTime(f * (mood === 'shout' ? 1.1 : 0.95), t + dur);
-      const v = vowels[Math.floor(Math.random() * vowels.length)];
+      o.frequency.setValueAtTime(f[0], t);
+      for (let i = 1; i < f.length; i++) o.frequency.linearRampToValueAtTime(f[i], t + (dur * i) / (f.length - 1));
+      if (vib) {
+        const l = ctx.createOscillator();
+        const lg = ctx.createGain();
+        l.frequency.value = 9 + Math.random() * 3;
+        lg.gain.value = f[0] * vib;
+        l.connect(lg);
+        lg.connect(o.frequency);
+        l.start(t);
+        l.stop(t + dur + 0.05);
+      }
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(mood === 'shout' ? 0.35 : 0.2, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(peak, t + 0.018);
+      g.gain.setValueAtTime(peak, t + dur * 0.6);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      for (const ff of v) {
+      for (const ff of vw) {
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = ff;
+        bp.frequency.value = ff * (0.92 + pitch * 0.1);
         bp.Q.value = 5;
         o.connect(bp);
         bp.connect(g);
       }
-      g.connect(d);
+      g.connect(dest);
       o.start(t);
-      o.stop(t + dur + 0.02);
+      o.stop(t + dur + 0.03);
+    };
+    let t = ctx.currentTime + 0.01;
+    const any = () => vowels[Math.floor(Math.random() * vowels.length)];
+    if (mood === 'scream') {
+      const f = base * (2.1 + Math.random() * 0.5);
+      syl(t, 0.75 + Math.random() * 0.3, [f * 0.7, f * 1.35, f * 1.2, f * 0.85], vowels[0], 0.5, 0.05);
+      return;
+    }
+    if (mood === 'oof') {
+      syl(t, 0.17, [base * 1.25, base * 0.62], vowels[4], 0.5);
+      return;
+    }
+    if (mood === 'cry') {
+      for (let i = 0; i < 3; i++) {
+        syl(t, 0.34, [base * 1.5, base * 1.75, base * 1.1], vowels[i % 2 ? 2 : 0], 0.24, 0.07);
+        t += 0.4;
+      }
+      return;
+    }
+    if (mood === 'happy' && Math.random() < 0.45) {
+      for (let i = 0; i < 5; i++) {
+        syl(t, 0.085, [base * (1.55 - i * 0.07), base * (1.3 - i * 0.07)], vowels[0], 0.26);
+        t += 0.12;
+      }
+      return;
+    }
+    const n = mood === 'shout' ? 3 : 2 + Math.floor(Math.random() * 3);
+    const k = mood === 'shout' ? 1.4 : mood === 'grumble' ? 0.8 : 1;
+    for (let i = 0; i < n; i++) {
+      const dur = mood === 'shout' ? 0.13 : 0.09 + Math.random() * 0.05;
+      let f = base * k * (1 + (Math.random() - 0.5) * 0.3);
+      if (mood === 'happy') f *= 1 + i * 0.08;
+      if (mood === 'grumble') f *= 1 - i * 0.07;
+      if (mood === 'shout' && i === n - 1) f *= 1.3;
+      syl(t, dur, [f, f * (mood === 'shout' ? 1.12 : 0.95)], any(), mood === 'shout' ? 0.38 : 0.2);
       t += dur + 0.02;
     }
   }

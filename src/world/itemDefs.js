@@ -52,7 +52,7 @@ export const ITEM_DEFS = {
     name: 'Golden Persimmon', r: 0.14, h: 0.26, w: 'light', snd: 'metal', value: 500, rare: true, roll: true, sparkle: true,
     build: () => {
       const g = group();
-      g.add(sphere(0.14, '#f7d046', { y: 0.13, sy: 0.85, smooth: true, mat: { emissive: '#664400' } }));
+      g.add(sphere(0.14, '#f7d046', { y: 0.13, sy: 0.85, smooth: true }));
       g.add(box(0.14, 0.03, 0.14, '#4f7a2e', { y: 0.24, ry: 0.7 }));
       return g;
     },
@@ -183,7 +183,7 @@ export const ITEM_DEFS = {
     hit: 'bonk', name: '¥100 Coin', r: 0.08, h: 0.03, w: 'light', snd: 'coin', value: 30, coin: true, sparkle: true,
     build: () => {
       const g = group();
-      g.add(cyl(0.08, 0.08, 0.025, '#d8d8d0', { y: 0.015, seg: 12, mat: { emissive: '#333333' } }));
+      g.add(cyl(0.08, 0.08, 0.025, '#d8d8d0', { y: 0.015, seg: 12 }));
       return g;
     },
   },
@@ -403,7 +403,7 @@ export const ITEM_DEFS = {
     name: 'Paper Lantern', r: 0.2, h: 0.5, w: 'light', snd: 'paper', value: 45, tear: true,
     build: () => {
       const g = group();
-      g.add(sphere(0.2, '#d6452f', { y: 0.25, sy: 1.3, smooth: true, mat: { emissive: '#3a0a00' } }));
+      g.add(sphere(0.2, '#d9553f', { y: 0.25, sy: 1.3, smooth: true }));
       g.add(cyl(0.12, 0.12, 0.06, '#1c1c1c', { y: 0.52, seg: 10 }));
       g.add(cyl(0.12, 0.12, 0.06, '#1c1c1c', { y: 0.0, seg: 10 }));
       g.add(box(0.2, 0.18, 0.01, '#1c1c1c', { y: 0.26, z: 0.2 }));
@@ -484,7 +484,7 @@ export const ITEM_DEFS = {
     hit: 'bonk', slip: 1, name: 'Shiny Marble', r: 0.06, h: 0.12, w: 'light', snd: 'glass', value: 150, rare: true, sparkle: true, roll: true,
     build: () => {
       const g = group();
-      g.add(sphere(0.06, '#7fd0f0', { y: 0.06, smooth: true, mat: { emissive: '#113344' } }));
+      g.add(sphere(0.06, '#7fd0f0', { y: 0.06, smooth: true }));
       return g;
     },
   },

@@ -1,4 +1,5 @@
 import { Game } from './game/game.js';
+import { makePortraits } from './ui/portraits.js';
 
 // Boot: build the title-screen town, then run the loop.
 const canvas = document.getElementById('game');
@@ -7,10 +8,11 @@ window.__game = game;
 
 function boot() {
   try {
+    game.ui.portraits = makePortraits(game.renderer);
     game.titleWorld();
   } catch (e) {
     console.error(e);
-    document.getElementById('loading').innerHTML = `<div class="titlewrap"><div class="subtitle">Something went wrong loading the town:<br>${e.message}</div></div>`;
+    document.getElementById('loading').innerHTML = `<div class="loadbox">Something went wrong waking the town up:<br>${e.message}</div>`;
     return;
   }
   document.getElementById('loading').classList.remove('show');
