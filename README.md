@@ -34,7 +34,7 @@ There is nothing to install. The whole game is in `game.js`, and all the sound i
 
 ## What you can do to these people
 
-Nine residents each have a mood bar, a list of pranks and a breaking point. Push somebody all the way and
+Eight residents each have a mood bar, a list of pranks and a breaking point. Push somebody all the way and
 their day is officially ruined, which the evening paper reports, with photographs.
 
 * **Leave something where they walk.** They slip, go over backwards, and lose their hat, shopping and dignity.
