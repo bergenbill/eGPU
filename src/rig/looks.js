@@ -46,4 +46,14 @@ export const LOOKS = {
     hat: 'driverCap', brows: '#6b625b', moustache: '#6b625b', scale: 0.98, wide: 1.15, belly: 0.06, sleeve: 0.88, nose: 1.2,
     gait: { stride: 0.85, sway: 1.2, bounce: 1.0, arms: 1.1 },
   },
+  tourist: {
+    skin: '#eec0a4', shirt: '#dda94f', shirt2: '#dda94f', pants: '#b7a98a', trouser: 0.42, sock: '#f3efe4', shoe: '#8a7a68', hair: '#b98a56',
+    hat: 'sunhat', brows: '#a87a48', scale: 1.1, wide: 1.18, belly: 0.075, sleeve: 0.4, nose: 1.5, cheeks: '#e09a86', chin: 1.1,
+    gait: { stride: 0.9, sway: 1.4, bounce: 1.2, arms: 1.0, toe: 0.5 },
+  },
+  shopper: {
+    skin: '#e9c2a2', shirt: '#7f8fae', shirt2: '#7f8fae', pants: '#6b5f7a', shoe: '#5b4a48', hair: '#6a4a3c', robe: '#6b7a9a', robeHem: '#5d6b88', sash: '#e9d9b8',
+    hat: 'sunbonnet', bun: true, brows: '#6a4a3c', scale: 0.93, wide: 1.08, belly: 0.02, sleeve: 0.84, armR: 0.063, nose: 0.9, hem: 0.26, hemR: 0.21, cheeks: '#dd9c8b',
+    gait: { stride: 0.68, sway: 1.5, bounce: 1.0, arms: 0.7 },
+  },
 };

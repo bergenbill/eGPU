@@ -215,6 +215,24 @@ export const ACTS = {
     R(o, 0.04, -0.2 - sin(t * 1.3) * 0.02, 0.36);
   }),
 
+  panicSeat: wrap((t, o, p, r) => {
+    seat(o, r);
+    const s = sin(t * 17);
+    L(o, 0.1, 0.3 + s * 0.08, 0.1);
+    R(o, -0.1, 0.3 - s * 0.08, 0.1);
+    o.ch[2] = sin(t * 5) * 0.28;
+    o.ch[0] = sin(t * 7) * 0.12;
+    o.mouth = 1.1;
+    o.brow = -1;
+  }),
+  holdHead: wrap((t, o) => {
+    both(o, -0.12, 0.3, 0.12);
+    o.armSwing = 0;
+    o.ch[0] += 0.28;
+    o.hd[0] = 0.4;
+    o.brow = -1;
+  }),
+
   // ------------------------------------------------------------------ noticing
   listen: wrap((t, o, p) => {
     // caught a sound: everything stops

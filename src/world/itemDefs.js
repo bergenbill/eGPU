@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { box, cyl, sphere, cone, group } from '../render/geom.js';
+import { box, cyl, sphere, blob, cone, torus, revolve, group } from '../render/geom.js';
 import { mat } from '../render/materials.js';
+import { buildHatMesh } from '../rig/wardrobe.js';
 import * as TX from '../render/textures.js';
 
 // Every grabbable thing in town. Builders return a group whose origin sits at the bottom centre.
@@ -11,7 +12,7 @@ const planeMat = (tex) => new THREE.MeshLambertMaterial({ map: tex, side: THREE.
 
 export const ITEM_DEFS = {
   daikon: {
-    name: 'Daikon Radish', r: 0.16, h: 0.35, w: 'light', food: true, snd: 'veg', value: 40,
+    hit: 'bonk', jaw: [0, 0, 0], name: 'Daikon Radish', r: 0.16, h: 0.35, w: 'light', food: true, snd: 'veg', value: 40,
     build: () => {
       const g = group();
       const root = group({ rz: Math.PI / 2, y: 0.16 });
@@ -30,7 +31,7 @@ export const ITEM_DEFS = {
     },
   },
   cabbage: {
-    name: 'Cabbage', r: 0.28, h: 0.5, w: 'medium', food: true, snd: 'veg', value: 30, roll: true,
+    hit: 'bonk', name: 'Cabbage', r: 0.28, h: 0.5, w: 'medium', food: true, snd: 'veg', value: 30, roll: true,
     build: () => {
       const g = group();
       g.add(sphere(0.27, '#a9cf7a', { y: 0.27, smooth: true }));
@@ -39,7 +40,7 @@ export const ITEM_DEFS = {
     },
   },
   persimmon: {
-    name: 'Persimmon', r: 0.13, h: 0.24, w: 'light', food: true, snd: 'veg', value: 25, roll: true,
+    hit: 'splat', splat: ['#ef8b32', '#f6b15a', '#c96a22'], name: 'Persimmon', r: 0.13, h: 0.24, w: 'light', food: true, snd: 'veg', value: 25, roll: true,
     build: () => {
       const g = group();
       g.add(sphere(0.13, '#f08a24', { y: 0.12, sy: 0.85, smooth: true }));
@@ -57,7 +58,7 @@ export const ITEM_DEFS = {
     },
   },
   strawHat: {
-    name: "Farmer's Straw Hat", r: 0.34, h: 0.25, w: 'light', snd: 'soft', value: 80, hat: true, tear: true, cosmetic: 'strawHat',
+    hit: 'soft', wear: true, name: "Farmer's Straw Hat", r: 0.34, h: 0.25, w: 'light', snd: 'soft', value: 80, hat: true, tear: true, cosmetic: 'strawHat',
     build: () => {
       const g = group();
       g.add(cyl(0.42, 0.42, 0.03, '#e3c77a', { y: 0.02, seg: 14 }));
@@ -79,7 +80,7 @@ export const ITEM_DEFS = {
     },
   },
   bucket: {
-    name: 'Wooden Bucket', r: 0.24, h: 0.36, w: 'medium', snd: 'wood', value: 50, bucket: true, hat: true,
+    hit: 'bucket', name: 'Wooden Bucket', r: 0.24, h: 0.36, w: 'medium', snd: 'wood', value: 50, bucket: true, hat: true,
     build: (v) => {
       const g = group();
       const c = v === 'yellow' ? '#f2c230' : '#b98a5e';
@@ -95,7 +96,7 @@ export const ITEM_DEFS = {
     name2: { yellow: 'Bath Bucket' },
   },
   teaCup: {
-    name: 'Tea Cup', r: 0.1, h: 0.12, w: 'light', snd: 'glass', value: 30, fragile: true,
+    hit: 'crash', name: 'Tea Cup', r: 0.1, h: 0.12, w: 'light', snd: 'glass', value: 30, fragile: true,
     build: () => {
       const g = group();
       g.add(cyl(0.08, 0.065, 0.12, '#6f8f73', { y: 0.06, seg: 10 }));
@@ -104,7 +105,7 @@ export const ITEM_DEFS = {
     },
   },
   onigiri: {
-    name: 'Rice Ball', r: 0.13, h: 0.2, w: 'light', food: true, snd: 'soft', value: 30,
+    hit: 'splat', splat: ['#f8f4ea', '#e9e2d2', '#3d4a3f'], name: 'Rice Ball', r: 0.13, h: 0.2, w: 'light', food: true, snd: 'soft', value: 30,
     build: () => {
       const g = group();
       g.add(cone(0.15, 0.24, '#fbfaf5', { y: 0.12, seg: 3, rx: 0 }));
@@ -113,7 +114,7 @@ export const ITEM_DEFS = {
     },
   },
   fish: {
-    name: 'Fresh Fish', r: 0.2, h: 0.14, w: 'light', food: true, snd: 'squish', value: 70,
+    hit: 'slap', slip: 0.9, slick: true, jaw: [0, Math.PI / 2, 0], name: 'Fresh Fish', r: 0.2, h: 0.14, w: 'light', food: true, snd: 'squish', value: 70,
     build: () => {
       const g = group();
       g.add(sphere(0.12, '#9fb4c2', { y: 0.07, sz: 2.4, sy: 0.6, smooth: true }));
@@ -126,7 +127,7 @@ export const ITEM_DEFS = {
     },
   },
   octopus: {
-    name: 'Octopus', r: 0.2, h: 0.3, w: 'light', food: true, snd: 'squish', value: 90, wobble: true,
+    hit: 'octopus', slick: true, name: 'Octopus', r: 0.2, h: 0.3, w: 'light', food: true, snd: 'squish', value: 90, wobble: true,
     build: () => {
       const g = group();
       g.add(sphere(0.17, '#d9536a', { y: 0.22, sy: 1.1, smooth: true }));
@@ -140,7 +141,7 @@ export const ITEM_DEFS = {
     },
   },
   dango: {
-    name: 'Dango Skewer', r: 0.1, h: 0.1, w: 'light', food: true, snd: 'soft', value: 40,
+    hit: 'stick', name: 'Dango Skewer', r: 0.1, h: 0.1, w: 'light', food: true, snd: 'soft', value: 40,
     build: () => {
       const g = group({ rx: Math.PI / 2 });
       g.add(cyl(0.012, 0.012, 0.42, '#d8b98a', { y: 0.02, seg: 4 }));
@@ -179,7 +180,7 @@ export const ITEM_DEFS = {
     },
   },
   coin: {
-    name: '¥100 Coin', r: 0.08, h: 0.03, w: 'light', snd: 'coin', value: 30, coin: true, sparkle: true,
+    hit: 'bonk', name: '¥100 Coin', r: 0.08, h: 0.03, w: 'light', snd: 'coin', value: 30, coin: true, sparkle: true,
     build: () => {
       const g = group();
       g.add(cyl(0.08, 0.08, 0.025, '#d8d8d0', { y: 0.015, seg: 12, mat: { emissive: '#333333' } }));
@@ -187,7 +188,7 @@ export const ITEM_DEFS = {
     },
   },
   can: {
-    name: 'Juice Can', r: 0.07, h: 0.18, w: 'light', snd: 'can', value: 30, roll: true,
+    hit: 'bonk', slip: 0.8, drink: 55, name: 'Juice Can', r: 0.07, h: 0.18, w: 'light', snd: 'can', value: 30, roll: true,
     build: (v) => {
       const g = group();
       const cols = ['#e2533d', '#4f9ad6', '#f4c542', '#6fbf73'];
@@ -220,7 +221,7 @@ export const ITEM_DEFS = {
     },
   },
   sakeBottle: {
-    name: 'Sake Bottle', r: 0.09, h: 0.28, w: 'light', snd: 'glass', value: 45, fragile: true, floats: true,
+    hit: 'crash', name: 'Sake Bottle', r: 0.09, h: 0.28, w: 'light', snd: 'glass', value: 45, fragile: true, floats: true,
     build: () => {
       const g = group();
       g.add(sphere(0.09, '#f2eee4', { y: 0.1, sy: 1.1, smooth: true }));
@@ -251,7 +252,7 @@ export const ITEM_DEFS = {
     },
   },
   towel: {
-    name: 'Onsen Towel', r: 0.18, h: 0.08, w: 'light', snd: 'soft', value: 50, tear: true, hat: true, cosmetic: 'towel',
+    hit: 'blind', name: 'Onsen Towel', r: 0.18, h: 0.08, w: 'light', snd: 'soft', value: 50, tear: true, hat: true, cosmetic: 'towel',
     build: () => {
       const g = group();
       g.add(box(0.36, 0.07, 0.24, '#f7f7f2', { y: 0.035 }));
@@ -260,7 +261,7 @@ export const ITEM_DEFS = {
     },
   },
   coffeeMilk: {
-    name: 'Coffee Milk', r: 0.07, h: 0.2, w: 'light', snd: 'glass', value: 40, fragile: true, food: true,
+    hit: 'crash', drink: 45, name: 'Coffee Milk', r: 0.07, h: 0.2, w: 'light', snd: 'glass', value: 40, fragile: true, food: true,
     build: () => {
       const g = group();
       g.add(cyl(0.06, 0.065, 0.2, '#c8a27a', { y: 0.1, seg: 10 }));
@@ -269,7 +270,7 @@ export const ITEM_DEFS = {
     },
   },
   shirt: {
-    name: 'Laundry Shirt', r: 0.24, h: 0.08, w: 'light', snd: 'soft', value: 45, tear: true, laundry: true,
+    hit: 'blind', name: 'Laundry Shirt', r: 0.24, h: 0.08, w: 'light', snd: 'soft', value: 45, tear: true, laundry: true,
     build: (v) => {
       const c = ['#e8b4b8', '#9cc3e6', '#f0e3a2'][(v | 0) % 3];
       const g = group();
@@ -308,7 +309,7 @@ export const ITEM_DEFS = {
     },
   },
   teapot: {
-    name: 'Teapot', r: 0.16, h: 0.24, w: 'medium', snd: 'glass', value: 60, fragile: true,
+    hit: 'crash', name: 'Teapot', r: 0.16, h: 0.24, w: 'medium', snd: 'glass', value: 60, fragile: true,
     build: () => {
       const g = group();
       g.add(sphere(0.14, '#6f5a4a', { y: 0.12, sy: 0.85, smooth: true }));
@@ -355,7 +356,7 @@ export const ITEM_DEFS = {
     },
   },
   bonsai: {
-    name: 'Bonsai Tree', r: 0.2, h: 0.5, w: 'medium', snd: 'glass', value: 90, fragile: true,
+    hit: 'crash', name: 'Bonsai Tree', r: 0.2, h: 0.5, w: 'medium', snd: 'glass', value: 90, fragile: true,
     build: () => {
       const g = group();
       g.add(box(0.36, 0.12, 0.24, '#3f5f7a', { y: 0.06 }));
@@ -376,7 +377,7 @@ export const ITEM_DEFS = {
     },
   },
   newspaper: {
-    name: 'Newspaper', r: 0.16, h: 0.03, w: 'light', snd: 'paper', value: 35, tear: true,
+    hit: 'blind', jaw: [0, 0, 0], name: 'Newspaper', r: 0.16, h: 0.03, w: 'light', snd: 'paper', value: 35, tear: true,
     build: () => {
       const g = group();
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.26), [mat('#e4e2da'), mat('#e4e2da'), planeMat(TX.newspaperTex()), mat('#e4e2da'), mat('#e4e2da'), mat('#e4e2da')]);
@@ -418,7 +419,7 @@ export const ITEM_DEFS = {
     },
   },
   ball: {
-    name: 'Rubber Ball', r: 0.18, h: 0.36, w: 'light', snd: 'ball', value: 30, bounce: 0.75, roll: true,
+    hit: 'bonk', name: 'Rubber Ball', r: 0.18, h: 0.36, w: 'light', snd: 'ball', value: 30, bounce: 0.75, roll: true,
     build: () => {
       const g = group();
       g.add(sphere(0.18, '#e2533d', { y: 0.18, smooth: true }));
@@ -471,7 +472,7 @@ export const ITEM_DEFS = {
     },
   },
   bottle: {
-    name: 'Glass Bottle', r: 0.07, h: 0.26, w: 'light', snd: 'glass', value: 20, fragile: true, trash: true, roll: true,
+    hit: 'crash', name: 'Glass Bottle', r: 0.07, h: 0.26, w: 'light', snd: 'glass', value: 20, fragile: true, trash: true, roll: true,
     build: () => {
       const g = group();
       g.add(cyl(0.06, 0.06, 0.18, '#5f9f73', { y: 0.09, seg: 8 }));
@@ -480,7 +481,7 @@ export const ITEM_DEFS = {
     },
   },
   marble: {
-    name: 'Shiny Marble', r: 0.06, h: 0.12, w: 'light', snd: 'glass', value: 150, rare: true, sparkle: true, roll: true,
+    hit: 'bonk', slip: 1, name: 'Shiny Marble', r: 0.06, h: 0.12, w: 'light', snd: 'glass', value: 150, rare: true, sparkle: true, roll: true,
     build: () => {
       const g = group();
       g.add(sphere(0.06, '#7fd0f0', { y: 0.06, smooth: true, mat: { emissive: '#113344' } }));
@@ -500,6 +501,78 @@ export const ITEM_DEFS = {
       }
       g.add(cyl(0.008, 0.008, 0.07, '#8a9096', { y: 0.39, seg: 4 }));
       g.add(sphere(0.02, '#e2533d', { y: 0.43 }));
+      return g;
+    },
+  },
+  // ---- the things on people's heads -----------------------------------------------------------
+  kasa: { name: 'Straw Hat', r: 0.28, h: 0.16, w: 'light', snd: 'soft', value: 80, hit: 'soft', hat: true, wear: true, tear: true, grip: 0.0, cosmetic: 'strawHat', build: () => buildHatMesh('kasa') },
+  eboshi: { name: "Priest's Hat", r: 0.14, h: 0.28, w: 'light', snd: 'soft', value: 90, hit: 'soft', hat: true, wear: true, grip: 0.02, build: () => buildHatMesh('eboshi') },
+  hachimaki: { name: 'Headband', r: 0.16, h: 0.08, w: 'light', snd: 'soft', value: 60, hit: 'soft', hat: true, wear: true, grip: 0.0, cosmetic: 'hachimaki', build: () => buildHatMesh('hachimaki') },
+  kerchief: { name: 'Kerchief', r: 0.16, h: 0.12, w: 'light', snd: 'soft', value: 60, hit: 'soft', hat: true, wear: true, grip: 0.0, build: () => buildHatMesh('kerchief') },
+  towelHat: { name: 'Bath Towel', r: 0.15, h: 0.12, w: 'light', snd: 'soft', value: 60, hit: 'soft', hat: true, wear: true, grip: 0.08, cosmetic: 'towel', build: () => buildHatMesh('towelHat') },
+  wig: { name: 'Toupee', r: 0.16, h: 0.14, w: 'light', snd: 'soft', value: 150, hit: 'soft', hat: true, wear: true, grip: 0.0, build: () => buildHatMesh('wig') },
+  policeCap: { name: 'Police Cap', r: 0.17, h: 0.13, w: 'light', snd: 'soft', value: 140, hit: 'soft', hat: true, wear: true, grip: 0.03, cosmetic: 'policeCap', build: () => buildHatMesh('policeCap') },
+  driverCap: { name: "Driver's Cap", r: 0.16, h: 0.12, w: 'light', snd: 'soft', value: 90, hit: 'soft', hat: true, wear: true, grip: 0.03, build: () => buildHatMesh('driverCap') },
+  glasses: { name: "Grandma's Glasses", r: 0.12, h: 0.06, w: 'light', snd: 'plastic', value: 120, hit: 'soft', hat: true, wear: true, grip: -0.09, build: () => buildHatMesh('glasses') },
+
+  sunhat: { name: 'Sun Hat', r: 0.22, h: 0.13, w: 'light', snd: 'soft', value: 60, hit: 'soft', hat: true, wear: true, grip: 0.02, build: () => buildHatMesh('sunhat') },
+  sunbonnet: { name: 'Bonnet', r: 0.17, h: 0.13, w: 'light', snd: 'soft', value: 60, hit: 'soft', hat: true, wear: true, grip: 0.0, build: () => buildHatMesh('sunbonnet') },
+
+  // ---- instruments of chaos --------------------------------------------------------------------
+  poop: {
+    name: 'Little Present', r: 0.12, h: 0.14, w: 'light', snd: 'squish', value: 0, hit: 'splat', nasty: true, slip: 1.4, temp: true, stink: true,
+    splat: ['#7b5638', '#8d6644', '#66462d'], trail: '#8d6644', grip: 0.06,
+    build: () => {
+      const g = group();
+      g.add(revolve([[0, 0], [0.105, 0.0], [0.122, 0.022], [0.112, 0.045], [0.09, 0.05], [0.094, 0.068], [0.078, 0.09], [0.058, 0.094], [0.06, 0.108], [0.034, 0.135], [0.012, 0.16], [0, 0.166]], '#7b5638', { seg: 16, crease: 0.3 }));
+      return g;
+    },
+  },
+  hive: {
+    name: 'Beehive', r: 0.2, h: 0.42, w: 'light', snd: 'paper', value: 0, hit: 'hive',
+    build: () => {
+      const g = group();
+      g.add(revolve([[0, 0], [0.07, 0.01], [0.14, 0.06], [0.185, 0.15], [0.19, 0.22], [0.165, 0.3], [0.11, 0.37], [0.04, 0.41], [0, 0.42]], '#d9ab5b', { seg: 18, crease: 0.3 }));
+      for (const [r, y] of [[0.16, 0.085], [0.191, 0.165], [0.188, 0.245], [0.15, 0.325]]) g.add(torus(r, 0.014, '#bb8d42', { y, rx: Math.PI / 2 }));
+      g.add(sphere(0.04, '#4a3621', { y: 0.12, z: 0.155, sz: 0.5 }));
+      return g;
+    },
+  },
+  hanabi: {
+    name: 'Box of Fireworks', r: 0.26, h: 0.4, w: 'medium', snd: 'wood', value: 120, hit: 'bonk', fireworks: true,
+    build: () => {
+      const g = group();
+      g.add(box(0.46, 0.26, 0.34, '#c9584a', { y: 0.13 }));
+      g.add(box(0.48, 0.05, 0.36, '#f0e4c8', { y: 0.14 }));
+      const c = ['#e9bf4c', '#6fa3b8', '#f0e4c8', '#8fb377', '#d98f7c'];
+      for (let i = 0; i < 7; i++) {
+        const x = -0.16 + (i % 4) * 0.105;
+        const z = i < 4 ? -0.06 : 0.07;
+        g.add(cyl(0.03, 0.03, 0.26, c[i % 5], { x, y: 0.32, z, rz: (i - 3) * 0.05 }));
+        g.add(cone(0.04, 0.09, c[(i + 2) % 5], { x: x - (i - 3) * 0.007, y: 0.48, z }));
+      }
+      return g;
+    },
+  },
+  camera: {
+    name: 'Tourist Camera', r: 0.13, h: 0.16, w: 'light', snd: 'plastic', value: 110, hit: 'bonk', fragile: true, shards: ['#3d3a3c', '#9aa3a8', '#c9d6da'],
+    build: () => {
+      const g = group();
+      g.add(box(0.2, 0.13, 0.08, '#3d3a3c', { y: 0.065 }));
+      g.add(cyl(0.046, 0.05, 0.08, '#5a5759', { y: 0.065, z: 0.07, rx: Math.PI / 2 }));
+      g.add(cyl(0.034, 0.034, 0.01, '#a9c4cf', { y: 0.065, z: 0.113, rx: Math.PI / 2 }));
+      g.add(box(0.05, 0.03, 0.04, '#c9584a', { x: -0.06, y: 0.142 }));
+      return g;
+    },
+  },
+  groceries: {
+    name: 'Bag of Groceries', r: 0.2, h: 0.5, w: 'medium', snd: 'paper', value: 90, hit: 'blind', tear: true,
+    build: () => {
+      const g = group();
+      g.add(box(0.3, 0.32, 0.2, '#d9c29b', { y: 0.16 }));
+      g.add(cyl(0.028, 0.028, 0.36, '#dcb274', { x: 0.06, y: 0.36, rz: -0.2 }));
+      g.add(blob(0.08, '#8fb377', { x: -0.06, y: 0.36 }));
+      g.add(sphere(0.045, '#c9584a', { x: 0.02, y: 0.34, z: 0.05 }));
       return g;
     },
   },

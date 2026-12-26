@@ -164,11 +164,24 @@ export class HumanRig {
     this.armL.paint(arm);
     this.armR.paint(arm);
     const cut = L.trouser ?? 1.1;
-    const leg = (r) => ((r - 3) / 11 < cut ? L.pants : L.sock || skin);
+    const wet = this.legTint;
+    const mix = (c, k) => (wet && k > 0 ? '#' + new THREE.Color(c).lerp(new THREE.Color(wet), k).multiplyScalar(0.92).getHexString() : c);
+    const leg = (r, x, z) => {
+      const u = (r - 3) / 11;
+      const c = u < cut ? L.pants : L.sock || skin;
+      return mix(c, u > 0.18 && z > -0.3 ? 0.62 : 0);
+    };
     this.legL.paint(leg);
     this.legR.paint(leg);
-    if (this.skirt) this.skirt.paint((r) => (r === 0 ? L.sash || L.robe : r >= 8 ? L.robeHem || L.robe : L.robe));
+    if (this.skirt) this.skirt.paint((r, x, z) => mix(r === 0 ? L.sash || L.robe : r >= 8 ? L.robeHem || L.robe : L.robe, r > 3 && z > 0.2 ? 0.62 : 0));
     if (this.apron) this.apron.paint(() => L.apron);
+  }
+
+  // Unfortunate dampness.
+  tintLegs(color) {
+    if (this.legTint === color) return;
+    this.legTint = color;
+    if (!this.trousersDown) this.paint();
   }
 
   setTrousersDown(on) {

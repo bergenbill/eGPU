@@ -5,6 +5,7 @@
 export const NPC_DEFS = [
   {
     id: 'farmer',
+    strength: 0.55, trousers: true, pronoun: 'his', brokenAt: [-42, -16], brokenAct: 'sulk',
     name: 'Farmer Tanaka',
     look: 'farmer',
     home: 'farmer',
@@ -31,7 +32,7 @@ export const NPC_DEFS = [
       { at: 'waterRow2', act: 'water', dur: [1.5, 2] },
       { at: 'waterRow3', act: 'water', dur: [1.5, 2] },
       { at: 'canHome', act: 'pickup', dur: [0.8, 0.8], put: 'wateringCan' },
-      { at: 'scarecrow', act: 'repair', dur: [3, 4], face: [-29.5, -24], look: true, hook: 'scarecrow' },
+      { at: 'scarecrow', act: 'repair', dur: [3, 4], face: [-29.5, -24], look: true },
       { at: 'well', act: 'wash', dur: [3, 4], face: [-49, -18], look: true },
       { at: 'farmerBench', seat: [-52, -12], act: 'drink', dur: [9, 13], seated: true, face: 0, prop: 'tea', look: true, nap: 0.35 },
       { at: [-38, -16.5], act: 'lookaround', dur: [3, 4], face: Math.PI, look: true },
@@ -39,6 +40,7 @@ export const NPC_DEFS = [
   },
   {
     id: 'priest',
+    strength: 0.4, pronoun: 'his', brokenAt: [2.6, -49.5], brokenAct: 'sulk',
     name: 'Priest Sato',
     look: 'priest',
     home: 'priest',
@@ -70,6 +72,7 @@ export const NPC_DEFS = [
   },
   {
     id: 'fishmonger',
+    strength: 0.72, trousers: true, pronoun: 'his', brokenAt: [-3.2, -23.5], brokenAct: 'cry',
     name: 'Fishmonger Goro',
     look: 'fishmonger',
     home: 'fishmonger',
@@ -92,7 +95,7 @@ export const NPC_DEFS = [
     },
     routine: [
       { at: 'fishmonger', act: 'tidy', dur: [6, 9], face: Math.PI / 2, look: true, guard: true },
-      { at: 'fishShout', act: 'shout', dur: [3, 4], face: Math.PI / 2, hook: 'irasshai' },
+      { at: 'fishShout', act: 'shout', dur: [2.6, 3.4], face: Math.PI / 2, hook: 'irasshai' },
       { at: 'fishmonger', act: 'tidy', dur: [5, 8], face: Math.PI / 2, look: true, guard: true },
       { at: 'chatFish', act: 'chat', dur: [6, 8], face: 0, look: true },
       { at: 'fishBreak', act: 'stretch', dur: [5, 7], face: Math.PI / 2, look: true },
@@ -100,6 +103,7 @@ export const NPC_DEFS = [
   },
   {
     id: 'dango',
+    strength: 0.42, pronoun: 'her', brokenAt: [-3.2, -11.5], brokenAct: 'cry',
     name: 'Dango Hanae',
     look: 'dango',
     home: 'dango',
@@ -121,15 +125,16 @@ export const NPC_DEFS = [
     },
     routine: [
       { at: 'dango', act: 'pickup', dur: [0.6, 0.6], face: Math.PI / 2, grab: 'uchiwa' },
-      { at: 'dangoGrill', act: 'fan', dur: [7, 9], face: Math.PI, look: true },
+      { at: 'dangoGrill', act: 'grill', dur: [8, 11], face: Math.PI, look: true, hook: 'grill' },
       { at: 'dango', act: 'tidy', dur: [4, 6], face: Math.PI / 2, put: 'uchiwa', look: true, guard: true },
-      { at: 'dangoBench', act: 'tidy', dur: [3, 5], face: -Math.PI / 2, look: true },
+      { at: 'dangoBench', act: 'shout', dur: [2.4, 3], face: Math.PI / 2, look: true, hook: 'dangocall' },
       { at: 'chatDango', act: 'chat', dur: [6, 8], face: Math.PI, look: true },
       { at: 'dango', act: 'lookaround', dur: [4, 5], face: Math.PI / 2, look: true, guard: true },
     ],
   },
   {
     id: 'grandpa',
+    strength: 0.3, pronoun: 'his', brokenAt: [33.5, -40], brokenAct: 'sulk',
     name: 'Grandpa Jiro',
     look: 'grandpa',
     home: 'bath',
@@ -159,6 +164,7 @@ export const NPC_DEFS = [
   },
   {
     id: 'grandma',
+    strength: 0.5, pronoun: 'her', brokenAt: [40, -15.5], brokenAct: 'cry',
     name: 'Grandma Hanako',
     look: 'grandma',
     home: 'grandma',
@@ -181,7 +187,7 @@ export const NPC_DEFS = [
     },
     routine: [
       { at: 'grandma', act: 'drink', dur: [10, 14], seated: true, face: 0, prop: 'tea', look: true, guard: true },
-      { at: 'laundry', act: 'repair', dur: [5, 7], face: Math.PI, look: true, hook: 'laundry' },
+      { at: 'laundry', act: 'hang', dur: [5, 7], face: Math.PI, look: true },
       { at: 'futon', act: 'beat', dur: [5, 6], face: Math.PI, prop: 'beater', hook: 'futonBeat' },
       { at: 'bonsai', act: 'tidy', dur: [4, 5], face: Math.PI, look: true },
       { at: 'koi', act: 'tidy', dur: [4, 6], face: Math.PI, look: true, hook: 'feedKoi' },
@@ -190,6 +196,7 @@ export const NPC_DEFS = [
   },
   {
     id: 'salary',
+    strength: 0.42, trousers: true, pronoun: 'his', brokenAt: [11, 5], brokenAct: 'sulk',
     name: 'Mr. Suzuki',
     look: 'salary',
     home: 'salaryBench',
@@ -220,6 +227,7 @@ export const NPC_DEFS = [
   },
   {
     id: 'officer',
+    strength: 0.62, trousers: true, pronoun: 'his', brokenAt: [6.2, -11], brokenAct: 'cry',
     name: 'Officer Kobayashi',
     look: 'officer',
     home: 'officer',
@@ -249,6 +257,42 @@ export const NPC_DEFS = [
       { at: [-8, 4.2], act: 'lookaround', dur: [2, 3], face: Math.PI, look: true, prop: 'net' },
       { at: [20, 5.2], act: 'lookaround', dur: [2, 3], face: 0, look: true, prop: 'net' },
       { at: [26, -5.8], act: 'lookaround', dur: [2, 3], face: Math.PI, look: true, prop: 'net' },
+    ],
+  },
+  {
+    id: 'tourist',
+    name: 'Barry the Tourist',
+    look: 'tourist',
+    home: 'tourA',
+    strength: 0.4, trousers: true, pronoun: 'his', brokenAct: 'cry',
+    walk: 1.5, run: 5.0, vision: 8, fov: 0.95, stamina: 4, voice: 0.88, area: 'shotengai', extra: true,
+    lines: {
+      thief: ['HEY! That\'s mine!', 'I need that for my blog!'], shoo: ['Shoo! Is that safe?!', 'Bad monkey! Bad!'], spot: ['Oh wow, a {animal}!', 'Look at the little guy!'],
+      giveup: ['One star. ONE STAR.', 'I\'m calling the embassy...'], hit: ['OWW!', 'Hey!!'], broken: ['One star...', 'The brochure said "peaceful"...'],
+    },
+    routine: [
+      { at: 'tourA', act: 'peer', dur: [5, 7], face: Math.PI, hook: 'photo', look: true },
+      { at: 'tourB', act: 'peer', dur: [5, 7], face: [0, -37], hook: 'photo', look: true },
+      { at: 'tourC', act: 'chat', dur: [4, 6], face: -Math.PI / 2, look: true },
+      { at: 'tourD', act: 'peer', dur: [5, 7], face: [45.5, -11.5], hook: 'photo', look: true },
+    ],
+  },
+  {
+    id: 'shopper',
+    name: 'Mrs. Mori',
+    look: 'shopper',
+    home: 'shopA',
+    strength: 0.5, pronoun: 'her', brokenAct: 'cry',
+    walk: 1.55, run: 4.7, vision: 9, fov: 1.0, stamina: 4, voice: 1.28, area: 'shotengai', extra: true, carries: 'groceries',
+    lines: {
+      thief: ['My SHOPPING!', 'Dorobō!! (Thief!!)'], shoo: ['Shoo! Filthy thing!', 'Get away from me!'], spot: ['Ugh, a {animal}.', 'Is that thing clean?'],
+      giveup: ['Well! I never!', 'I\'m writing to the council.'], hit: ['KYAA!'], broken: ['I only wanted leeks...', 'Never again...'],
+    },
+    routine: [
+      { at: 'shopA', act: 'lookaround', dur: [5, 7], face: -Math.PI / 2, look: true },
+      { at: 'shopB', act: 'chat', dur: [5, 7], face: -Math.PI / 2, look: true },
+      { at: 'shopC', act: 'lookaround', dur: [3, 4], face: Math.PI / 2, look: true },
+      { at: 'shopD', act: 'chat', dur: [4, 6], face: 0, look: true },
     ],
   },
 ];

@@ -71,6 +71,29 @@ export class NavGrid {
     }
   }
 
+  // Something got demolished: recompute the cells it used to cover.
+  refresh(x0, x1, z0, z1) {
+    const R = this.agentR + 0.3;
+    const [i0, j0] = this.toCell(x0 - R, z0 - R);
+    const [i1, j1] = this.toCell(x1 + R, z1 + R);
+    for (let j = Math.max(1, j0); j <= Math.min(this.h - 2, j1); j++) {
+      for (let i = Math.max(1, i0); i <= Math.min(this.w - 2, i1); i++) {
+        const [x, z] = this.toWorld(i, j);
+        let b = 0;
+        for (const c of this.world.query(x, z, this.agentR + 0.1)) {
+          if (!c.block || c.nav === false || c.top < 0.3 || c.tag === 'bus') continue;
+          if (this.world.contains(c, x, z, this.agentR)) {
+            b = 1;
+            break;
+          }
+        }
+        const w = this.world.waterAt(x, z);
+        if (w && !w.walkable) b = 1;
+        this.blocked[j * this.w + i] = b;
+      }
+    }
+  }
+
   toCell(x, z) {
     return [Math.floor((x - this.ox) / this.cell), Math.floor((z - this.oz) / this.cell)];
   }

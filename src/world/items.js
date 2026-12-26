@@ -1,9 +1,18 @@
 import * as THREE from 'three';
 import { ITEM_DEFS, itemName } from './itemDefs.js';
-import { clamp } from '../core/math.js';
+import { fuse } from '../render/geom.js';
+import { clamp, dist2d, rand } from '../core/math.js';
 
-const GRAV = 22;
+export const GRAV = 21;
 let NEXT_ID = 1;
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const q1 = new THREE.Quaternion();
+const q2 = new THREE.Quaternion();
+const m4 = new THREE.Matrix4();
+const s1 = new THREE.Vector3();
+const ONE = new THREE.Vector3(1, 1, 1);
+const e1 = new THREE.Euler();
 
 export class Item {
   constructor(mgr, spawn) {
@@ -23,46 +32,48 @@ export class Item {
     this.pos = new THREE.Vector3(spawn.x, spawn.y || 0, spawn.z);
     this.home = this.pos.clone();
     this.homeState = spawn.state || 'rest';
+    this.homeYaw = this.yaw = spawn.yaw ?? mgr.g.rng.range(0, Math.PI * 2);
     this.vel = new THREE.Vector3();
-    this.yaw = spawn.yaw ?? mgr.g.rng.range(0, Math.PI * 2);
-    this.homeYaw = this.yaw;
-    this.state = this.homeState;
-    this.heldBy = null;
-    this.sleeping = true;
+    this.quat = new THREE.Quaternion().setFromEuler(e1.set(0, this.yaw, 0));
     this.spin = new THREE.Vector3();
-    this.washed = false;
+    this.state = this.homeState;
+    this.holder = null; // { by, anchor() -> Object3D, off, rot }
+    this.sleeping = true;
     this.stolen = false;
     this.stashed = false;
+    this.washed = false;
     this.thrower = null;
     this.hitSet = new Set();
-    this.lostT = 0;
     this.floatT = Math.random() * 10;
-    this.wet = 0;
-    this.touchedByPlayer = false;
+    this.lostT = 0;
     this.lastDisplaced = 0;
+    this.pop = 0;
+    this.off = new THREE.Vector3(); // decaying offset from the hand, so grabs glide instead of snapping
+    this.offQ = new THREE.Quaternion();
+    this.swing = new THREE.Vector3();
+    this.lastAnchor = new THREE.Vector3();
+    this.worn = null;
 
     this.mesh = new THREE.Group();
-    this.body = def.build(spawn.variant);
+    this.body = fuse(def.build(spawn.variant));
     this.mesh.add(this.body);
-    if (this.state === 'planted' && def.buildPlanted) {
-      this.plantedMesh = def.buildPlanted();
-      this.mesh.add(this.plantedMesh);
-      this.body.visible = false;
-    }
-    if (this.state === 'hanging' && def.buildHanging) {
-      this.hangMesh = def.buildHanging();
-      this.mesh.add(this.hangMesh);
-      this.body.visible = false;
-    }
-    this.mesh.traverse((o) => {
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
+    this.alt = null;
+    this.dress();
     this.mesh.position.copy(this.pos);
-    this.mesh.rotation.y = this.yaw;
+    this.mesh.quaternion.copy(this.quat);
     mgr.root.add(this.mesh);
+  }
+
+  // show the right version for planted / hanging things
+  dress() {
+    if (this.alt) this.mesh.remove(this.alt);
+    this.alt = null;
+    const b = this.state === 'planted' ? this.def.buildPlanted : this.state === 'hanging' ? this.def.buildHanging : null;
+    if (b) {
+      this.alt = fuse(b(this.variant));
+      this.mesh.add(this.alt);
+    }
+    this.body.visible = !this.alt;
   }
 
   get light() {
@@ -74,95 +85,92 @@ export class Item {
   get canThrow() {
     return this.weight !== 'heavy';
   }
+  get heldBy() {
+    return this.holder ? this.holder.by : null;
+  }
   get free() {
     return this.state === 'rest' || this.state === 'air' || this.state === 'float';
   }
   get gone() {
     return this.state === 'gone' || this.state === 'sunk';
   }
-
   atHome(tol = 1.0) {
-    return Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) < tol && Math.abs(this.pos.y - this.home.y) < 0.6;
+    return dist2d(this.pos.x, this.pos.z, this.home.x, this.home.z) < tol && Math.abs(this.pos.y - this.home.y) < 0.6;
   }
 
-  // Swap from planted/hanging visuals to the normal loose-item look.
   loosen() {
-    if (this.plantedMesh) {
-      this.mesh.remove(this.plantedMesh);
-      this.plantedMesh = null;
-    }
-    if (this.hangMesh) {
-      this.mesh.remove(this.hangMesh);
-      this.hangMesh = null;
+    if (this.alt) {
+      this.mesh.remove(this.alt);
+      this.alt = null;
     }
     this.body.visible = true;
   }
 
-  wake() {
-    this.sleeping = false;
-  }
-
-  attachTo(anchor, offset) {
+  // Put this in somebody's hands. `anchor` returns the Object3D it should ride on.
+  holdOn(by, anchor, opts = {}) {
     this.loosen();
+    if (this.worn) this.worn.onHatLost(this);
+    this.worn = null;
+    const a = anchor();
+    a.updateWorldMatrix(true, false);
+    a.matrixWorld.decompose(v1, q1, s1);
     this.state = 'held';
     this.sleeping = true;
     this.vel.set(0, 0, 0);
-    anchor.add(this.mesh);
-    // cancel out any scaling on the holder so items keep their real size
-    const ws = new THREE.Vector3();
-    anchor.getWorldScale(ws);
-    this.mesh.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
-    this.mesh.position.set(offset?.x || 0, offset?.y || 0, offset?.z || 0);
-    this.mesh.rotation.set(0, 0, 0);
-    this.body.rotation.set(0, 0, 0);
+    this.holder = { by, anchor, off: opts.off || null, rot: opts.rot || null };
+    this.off.subVectors(this.pos, v1);
+    this.offQ.copy(q1).invert().multiply(this.quat);
+    this.lastAnchor.copy(v1);
+    this.pop = 1;
+    this.stashed = false;
   }
 
-  // Put back into the world at its current world transform.
-  detach() {
-    const wp = new THREE.Vector3();
-    this.mesh.getWorldPosition(wp);
-    this.mgr.root.add(this.mesh);
-    this.mesh.scale.set(1, 1, 1);
-    this.mesh.position.copy(wp);
-    this.mesh.rotation.set(0, this.yaw, 0);
-    this.pos.copy(wp);
-    this.heldBy = null;
+  wearOn(wearer, anchor) {
+    this.loosen();
+    this.holdOn(wearer, anchor);
+    this.state = 'worn';
+    this.worn = wearer;
+  }
+
+  // Let go: becomes a free body where it is.
+  release(vel) {
+    this.holder = null;
+    if (this.worn) {
+      const w = this.worn;
+      this.worn = null;
+      w.onHatLost(this);
+    }
     this.state = 'air';
     this.sleeping = false;
-  }
-
-  syncHeld() {
-    this.mesh.getWorldPosition(this.pos);
+    this.thrower = null;
+    this.vel.copy(vel || v1.set(0, 0, 0));
+    e1.setFromQuaternion(this.quat, 'YXZ');
+    this.yaw = e1.y;
   }
 
   resetHome() {
-    this.loosen();
+    this.holder = null;
+    this.worn = null;
     this.pos.copy(this.home);
     this.vel.set(0, 0, 0);
-    this.state = this.homeState === 'planted' || this.homeState === 'hanging' || this.homeState === 'float' ? this.homeState : 'rest';
-    if (this.state === 'planted' && this.def.buildPlanted) {
-      this.plantedMesh = this.def.buildPlanted();
-      this.mesh.add(this.plantedMesh);
-      this.body.visible = false;
-    }
-    if (this.state === 'hanging' && this.def.buildHanging) {
-      this.hangMesh = this.def.buildHanging();
-      this.mesh.add(this.hangMesh);
-      this.body.visible = false;
-    }
+    this.yaw = this.homeYaw;
+    this.quat.setFromEuler(e1.set(0, this.yaw, 0));
+    this.state = this.homeState;
+    this.dress();
     this.mesh.visible = true;
     this.mesh.position.copy(this.pos);
-    this.body.rotation.set(0, 0, 0);
-    this.yaw = this.homeYaw;
-    this.mesh.rotation.set(0, this.yaw, 0);
+    this.mesh.quaternion.copy(this.quat);
+    this.mesh.scale.set(1, 1, 1);
     this.sleeping = true;
     this.stashed = false;
-    this.wet = 0;
+    this.pop = 0.6;
   }
 
   remove() {
     this.state = 'gone';
-    this.heldBy = null;
+    this.holder = null;
+    if (this.worn) this.worn.onHatLost(this);
+    this.worn = null;
     if (this.mesh.parent) this.mesh.parent.remove(this.mesh);
   }
 }
@@ -180,92 +188,108 @@ export class ItemManager {
     this.items.push(it);
     return it;
   }
-
-  dispose() {
-    this.g.scene.remove(this.root);
-    this.items = [];
+  spawnLoose(spec, vel) {
+    const it = this.spawn(spec);
+    it.state = 'air';
+    it.dress();
+    it.sleeping = false;
+    if (vel) it.vel.copy(vel);
+    return it;
   }
-
   byType(type) {
     return this.items.filter((i) => i.type === type && i.state !== 'gone');
   }
 
-  // Nearest item the player could grab.
-  nearest(x, y, z, reach, filter) {
-    let best = null;
-    let bd = Infinity;
-    for (const it of this.items) {
-      if (it.state === 'held' || it.state === 'gone' || it.state === 'sunk') continue;
-      if (filter && !filter(it)) continue;
-      const d = Math.hypot(it.pos.x - x, it.pos.z - z);
-      if (d > reach + it.r) continue;
-      if (d < bd) {
-        bd = d;
-        best = it;
-      }
-    }
-    return best;
-  }
-
-  throwItem(it, vel, thrower) {
-    it.detach();
-    it.vel.copy(vel);
-    it.state = 'air';
+  throwItem(it, from, vel, thrower) {
+    it.release(vel);
+    it.pos.copy(from);
     it.thrower = thrower;
-    it.thrownT = this.g.time;
     it.hitSet.clear();
-    it.spin.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 12);
-    it.sleeping = false;
+    it.thrownT = this.g.time;
+    const sp = vel.length();
+    // tumble end over end around the axis across the throw
+    it.spin.set(vel.z, 0, -vel.x).normalize().multiplyScalar(it.def.spinRate ?? clamp(sp * 0.9, 4, 16));
+    it.pop = 0.8;
   }
 
-  drop(it, x, y, z, yaw) {
-    it.detach();
+  putDown(it, x, y, z, yaw) {
+    it.release();
     it.pos.set(x, y, z);
-    it.vel.set(0, 0, 0);
     it.yaw = yaw ?? it.yaw;
-    it.mesh.position.copy(it.pos);
-    it.mesh.rotation.set(0, it.yaw, 0);
-    it.state = 'air';
-    it.sleeping = false;
-    it.thrower = null;
+    it.quat.setFromEuler(e1.set(0, it.yaw, 0));
+    it.spin.set(0, 0, 0);
   }
 
   update(dt) {
     const g = this.g;
-    const world = g.world;
-    for (const it of this.items) {
-      if (it.state === 'held') {
-        it.syncHeld();
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      if (it.state === 'gone') {
+        if (it.def.temp) this.items.splice(i, 1);
         continue;
       }
-      if (it.state === 'gone') continue;
-      if (it.state === 'sunk') {
+      it.pop = Math.max(0, it.pop - dt * 5);
+      if (it.state === 'held' || it.state === 'worn') this.follow(it, dt);
+      else if (it.state === 'sunk') {
         it.lostT += dt;
-        it.mesh.position.y = it.pos.y - it.lostT * 0.3;
+        it.mesh.position.y = it.pos.y - it.lostT * 0.35;
         if (it.lostT > 1.6) {
-          it.mesh.visible = false;
-          it.state = 'gone';
+          it.remove();
           g.events.emit('itemLost', { item: it });
         }
         continue;
-      }
-      if (it.state === 'planted' || it.state === 'hanging') {
-        if (it.state === 'hanging' && it.hangSwing) {
-          it.hangSwing = Math.max(0, it.hangSwing - dt * 2);
-          it.mesh.rotation.z = Math.sin(g.time * 9) * it.hangSwing * 0.3;
+      } else if (it.state === 'planted' || it.state === 'hanging') {
+        if (it.state === 'hanging') {
+          it.wob = (it.wob || 0) * Math.exp(-dt * 1.6);
+          const w = Math.sin(g.time * 1.3 + it.id) * 0.05 + Math.sin(g.time * 8) * it.wob;
+          it.mesh.rotation.set(w * 0.4, it.yaw, w);
+        } else if (it.wob) {
+          it.wob *= Math.exp(-dt * 6);
+          it.mesh.rotation.z = Math.sin(g.time * 40) * it.wob;
         }
-        continue;
-      }
-      if (it.state === 'float') {
-        this.updateFloat(it, dt);
-        continue;
-      }
-      if (it.sleeping) continue;
-      this.step(it, dt, world);
+      } else if (it.state === 'float') this.float(it, dt);
+      else if (!it.sleeping) this.step(it, dt);
+      // little squash when something gets picked up, lands or is bumped
+      const p = it.pop;
+      const k = Math.sin(p * Math.PI * 2.2) * p * 0.22;
+      it.mesh.scale.set(1 - k * 0.6, 1 + k, 1 - k * 0.6);
     }
   }
 
-  updateFloat(it, dt) {
+  follow(it, dt) {
+    const h = it.holder;
+    const a = h.anchor();
+    if (!a) return;
+    a.updateWorldMatrix(true, false);
+    a.matrixWorld.decompose(v1, q1, s1);
+    if (h.rot) q1.multiply(q2.setFromEuler(e1.set(h.rot[0], h.rot[1], h.rot[2])));
+    if (h.off) v1.add(v2.set(h.off[0], h.off[1], h.off[2]).applyQuaternion(q1));
+    // anchored at the item's middle unless it's worn
+    const cy = it.state === 'worn' ? 0 : it.def.grip ?? it.h * 0.5;
+    const k = Math.exp(-dt * (it.state === 'worn' ? 26 : 15));
+    it.off.multiplyScalar(k);
+    it.offQ.slerp(q2.identity(), 1 - Math.exp(-dt * 13));
+    // swing from the hand's acceleration
+    v2.subVectors(v1, it.lastAnchor).divideScalar(Math.max(dt, 1e-3));
+    it.lastAnchor.copy(v1);
+    it.handVel = it.handVel || new THREE.Vector3();
+    const ax = (v2.x - it.handVel.x) * 0.016;
+    const az = (v2.z - it.handVel.z) * 0.016;
+    it.handVel.lerp(v2, 0.35);
+    if (it.state === 'held') {
+      it.swing.x += clamp(az, -0.5, 0.5) - it.swing.x * Math.min(1, dt * 9);
+      it.swing.z += clamp(-ax, -0.5, 0.5) - it.swing.z * Math.min(1, dt * 9);
+      it.swing.x = clamp(it.swing.x, -0.7, 0.7);
+      it.swing.z = clamp(it.swing.z, -0.7, 0.7);
+    } else it.swing.set(0, 0, 0);
+    it.quat.copy(q2.setFromEuler(e1.set(it.swing.x, 0, it.swing.z))).multiply(q1).multiply(it.offQ);
+    it.pos.copy(v1).add(it.off);
+    it.pos.sub(v2.set(0, cy, 0).applyQuaternion(it.quat));
+    it.mesh.position.copy(it.pos);
+    it.mesh.quaternion.copy(it.quat);
+  }
+
+  float(it, dt) {
     const g = this.g;
     it.floatT += dt;
     const w = g.world.waterAt(it.pos.x, it.pos.z);
@@ -274,7 +298,6 @@ export class ItemManager {
       it.sleeping = false;
       return;
     }
-    // gentle drift + bob
     it.vel.x += Math.sin(it.floatT * 0.3 + it.id) * dt * 0.08;
     it.vel.z += Math.cos(it.floatT * 0.23 + it.id * 2) * dt * 0.08;
     it.vel.x *= Math.exp(-dt * 1.5);
@@ -284,53 +307,28 @@ export class ItemManager {
     if (g.world.waterAt(nx, nz) === w) {
       it.pos.x = nx;
       it.pos.z = nz;
-    } else {
-      it.vel.x *= -1;
-      it.vel.z *= -1;
-    }
+    } else it.vel.multiplyScalar(-1);
     it.pos.y = 0.03 + Math.sin(it.floatT * 2) * 0.02;
+    it.quat.setFromEuler(e1.set(Math.sin(it.floatT * 1.3) * 0.14, it.yaw + it.floatT * 0.1, Math.cos(it.floatT * 1.1) * 0.14));
     it.mesh.position.copy(it.pos);
-    it.mesh.rotation.set(Math.sin(it.floatT * 1.3) * 0.12, it.yaw + it.floatT * 0.1, Math.cos(it.floatT * 1.1) * 0.12);
+    it.mesh.quaternion.copy(it.quat);
   }
 
-  step(it, dt, world) {
+  step(it, dt) {
     const g = this.g;
-    it.vel.y -= GRAV * dt;
-    const px = it.pos.x;
-    const pz = it.pos.z;
-    it.pos.x += it.vel.x * dt;
-    it.pos.y += it.vel.y * dt;
-    it.pos.z += it.vel.z * dt;
-    const airborne = it.pos.y > 0.05 || it.vel.y > 0;
-
-    // hit fixtures / townsfolk while flying
-    if (it.state === 'air' && it.thrower) {
-      const sp = it.vel.length();
-      if (sp > 2.5) {
-        for (const f of g.fixtures) {
-          if (f.hitTest && !it.hitSet.has(f) && f.hitTest(it)) {
-            it.hitSet.add(f);
-            f.onItemHit(it, sp);
-          }
-        }
-        for (const npc of g.npcs) {
-          if (it.hitSet.has(npc) || !npc.active) continue;
-          const d = Math.hypot(npc.pos.x - it.pos.x, npc.pos.z - it.pos.z);
-          const top = npc.pos.y + npc.height;
-          if (d < npc.radius + it.r + 0.1 && it.pos.y < top + 0.1 && it.pos.y + it.h > npc.pos.y + 0.1) {
-            it.hitSet.add(npc);
-            // buckets flip onto heads when they come down on someone (cartoon physics!)
-            const onHead = it.def.bucket ? it.vel.y < -0.5 || it.pos.y > npc.pos.y + npc.height * 0.55 : it.pos.y > npc.pos.y + npc.height - 0.55;
-            npc.onHitByItem(it, sp, onHead);
-            // bounce off
-            it.vel.x *= -0.3;
-            it.vel.z *= -0.3;
-            it.vel.y = Math.max(it.vel.y, 1.5);
-            if (it.state !== 'air') return;
-          }
-        }
-      }
+    const world = g.world;
+    const sub = it.thrower && it.vel.lengthSq() > 60 ? 2 : 1;
+    const h = dt / sub;
+    for (let s = 0; s < sub; s++) {
+      it.vel.y -= GRAV * h;
+      it.pos.addScaledVector(it.vel, h);
+      if (it.thrower && this.strike(it)) break;
+      if (it.state !== 'air' && it.state !== 'rest') return;
     }
+    if (it.state !== 'air' && it.state !== 'rest') return;
+
+    // streak behind a hard throw
+    if (it.thrower && it.vel.lengthSq() > 70) g.particles.streak(it.pos.x, it.pos.y + it.h * 0.5, it.pos.z, it.def.trail || '#fdf6e6');
 
     // walls
     const e = { x: it.pos.x, y: it.pos.y, z: it.pos.z };
@@ -340,109 +338,194 @@ export class ItemManager {
       it.pos.z = e.z;
       const vn = it.vel.x * hit.nx + it.vel.z * hit.nz;
       if (vn < 0) {
-        it.vel.x -= 1.5 * vn * hit.nx;
-        it.vel.z -= 1.5 * vn * hit.nz;
-        if (-vn > 3) this.impact(it, -vn, true);
+        it.vel.x -= 1.4 * vn * hit.nx;
+        it.vel.z -= 1.4 * vn * hit.nz;
+        it.spin.multiplyScalar(-0.5);
+        if (-vn > 3) this.impact(it, -vn, hit);
+        if (it.state === 'gone') return;
       }
     }
 
-    // ground / surfaces
+    // surfaces
     const gy = world.groundAt(it.pos.x, it.pos.z, it.pos.y + 0.05, Math.max(0.3, -it.vel.y * dt + 0.1));
+    let grounded = false;
     if (it.pos.y <= gy) {
+      grounded = true;
       it.pos.y = gy;
       const vy = -it.vel.y;
-      if (vy > 3) {
-        this.impact(it, vy, false);
+      if (vy > 2.4) {
+        this.impact(it, vy + Math.hypot(it.vel.x, it.vel.z) * 0.35, null);
         if (it.state === 'gone') return;
-        it.vel.y = vy * (it.def.bounce ?? (it.def.roll ? 0.35 : 0.22));
-        if (it.def.bounce && vy > 3) g.audio.sfx('ball', it.pos, Math.min(1, vy / 10));
-      } else {
-        it.vel.y = 0;
-      }
-      const fr = it.def.roll ? 1.2 : 7;
+        it.vel.y = vy * (it.def.bounce ?? (it.def.roll ? 0.36 : 0.27));
+        it.pop = Math.min(1, vy * 0.09);
+        it.spin.multiplyScalar(0.6).x += rand(-3, 3);
+        it.vel.x *= 0.72;
+        it.vel.z *= 0.72;
+      } else it.vel.y = 0;
+      const fr = it.def.roll ? 1.1 : it.def.slick ? 1.4 : 7;
       it.vel.x *= Math.exp(-fr * dt);
       it.vel.z *= Math.exp(-fr * dt);
-      it.spin.multiplyScalar(Math.exp(-8 * dt));
-      if (it.state === 'air' && Math.abs(it.vel.y) < 0.01 && Math.hypot(it.vel.x, it.vel.z) < 0.4) {
+      if (it.state === 'air' && Math.abs(it.vel.y) < 0.01 && Math.hypot(it.vel.x, it.vel.z) < 0.45) {
         it.state = 'rest';
         it.thrower = null;
-        this.onRest(it);
+        g.events.emit('itemRest', { item: it });
       }
       if (it.state === 'rest' && Math.hypot(it.vel.x, it.vel.z) < 0.05 && it.vel.y === 0) {
         it.vel.set(0, 0, 0);
-        it.sleeping = true;
-        it.body.rotation.x = 0;
-        it.body.rotation.z = 0;
+        // settle flat before sleeping
+        q1.setFromEuler(e1.set(0, it.yaw, 0));
+        if (it.quat.angleTo(q1) < 0.02) {
+          it.sleeping = true;
+          it.quat.copy(q1);
+        }
       }
-    } else if (it.state === 'rest') {
-      it.state = 'air';
-    }
+    } else if (it.state === 'rest') it.state = 'air';
 
-    // water
     if (it.pos.y < 0.25) {
       const w = world.waterAt(it.pos.x, it.pos.z);
       if (w && !w.tiny) {
         this.enterWater(it, w);
-        if (it.state !== 'air' && it.state !== 'rest') return;
+        return;
       }
     }
 
-    // tumble in the air
-    if (airborne && it.thrower) {
-      it.body.rotation.x += it.spin.x * dt;
-      it.body.rotation.z += it.spin.z * dt;
-      it.yaw += it.spin.y * dt;
-    } else if (it.def.roll) {
+    // rotation
+    const w = it.spin.length();
+    if (!grounded && w > 0.1) it.quat.premultiply(q1.setFromAxisAngle(v1.copy(it.spin).divideScalar(w), w * dt));
+    else if (it.def.roll && Math.hypot(it.vel.x, it.vel.z) > 0.12) {
       const sp = Math.hypot(it.vel.x, it.vel.z);
-      it.body.rotation.x += (sp / Math.max(0.05, it.r)) * dt;
-      if (sp > 0.1) it.yaw = Math.atan2(it.vel.x, it.vel.z);
-    } else {
-      it.body.rotation.x *= Math.exp(-10 * dt);
-      it.body.rotation.z *= Math.exp(-10 * dt);
+      it.quat.premultiply(q1.setFromAxisAngle(v1.set(it.vel.z / sp, 0, -it.vel.x / sp), (sp / Math.max(0.05, it.r)) * dt));
+      it.yaw = Math.atan2(it.vel.x, it.vel.z);
+    } else if (grounded) {
+      it.quat.slerp(q1.setFromEuler(e1.set(0, it.yaw, 0)), 1 - Math.exp(-11 * dt));
     }
-    it.mesh.position.copy(it.pos);
-    it.mesh.rotation.y = it.yaw;
-    if (Math.abs(it.pos.x - px) + Math.abs(it.pos.z - pz) > 0.001) it.lastDisplaced = g.time;
+    // spin about the middle, not the base
+    const c = it.h * 0.5;
+    v1.set(0, c, 0).applyQuaternion(it.quat);
+    it.mesh.position.set(it.pos.x - v1.x, it.pos.y + c - v1.y, it.pos.z - v1.z);
+    it.mesh.quaternion.copy(it.quat);
+    if (Math.hypot(it.vel.x, it.vel.z) > 0.1) it.lastDisplaced = g.time;
     it.pos.y = clamp(it.pos.y, -1, 40);
+  }
+
+  // Did a flying thing just hit somebody or something? Returns true if the flight is over.
+  strike(it) {
+    const g = this.g;
+    const sp = it.vel.length();
+    if (sp < 3) return false;
+    const cy = it.pos.y + it.h * 0.5;
+    for (const n of g.npcs) {
+      if (!n.active || it.hitSet.has(n) || it.thrower === n) continue;
+      const zone = n.hitZone(it.pos.x, cy, it.pos.z, it.r);
+      if (!zone) continue;
+      it.hitSet.add(n);
+      const dir = v1.copy(it.vel).normalize().clone();
+      const used = n.onHitByItem(it, sp, zone, dir);
+      if (it.state !== 'air') return true;
+      if (!used) {
+        // rebound with some hang time so you can enjoy it
+        it.vel.x = it.vel.x * -0.18 + rand(-0.8, 0.8);
+        it.vel.z = it.vel.z * -0.18 + rand(-0.8, 0.8);
+        it.vel.y = 3.4 + Math.random();
+        it.spin.multiplyScalar(-1.4);
+        it.thrower = null;
+      }
+      return true;
+    }
+    for (const f of g.fixtures) {
+      if (!f.hitTest || it.hitSet.has(f) || !f.hitTest(it)) continue;
+      it.hitSet.add(f);
+      f.onItemHit(it, sp);
+      if (it.state !== 'air') return true;
+    }
+    for (const b of this.items) {
+      if (b.state !== 'hanging' || b === it) continue;
+      v2.set(b.pos.x - it.pos.x, b.pos.y + b.h * 0.3 - cy, b.pos.z - it.pos.z);
+      if (v2.length() < it.r + b.r + 0.15) {
+        this.knockLoose(b, it.vel);
+        it.vel.multiplyScalar(0.4);
+      }
+    }
+    return false;
+  }
+
+  knockLoose(b, vel) {
+    const g = this.g;
+    b.release(new THREE.Vector3((vel?.x || 0) * 0.35, 1.2, (vel?.z || 0) * 0.35));
+    b.loosen();
+    b.spin.set(rand(-6, 6), 0, rand(-6, 6));
+    b.lastDisplaced = g.time;
+    g.audio.sfx('impact:' + b.def.snd, b.pos, 0.8);
+    g.events.emit('knockedDown', { item: b });
+    if (b.type === 'lantern') {
+      g.events.emit('lanternDown', { item: b });
+      g.mischief('lantern', b.pos, { points: 60, label: 'Lantern down!' });
+    }
+    if (b.type === 'hive') g.releaseBees(b);
   }
 
   impact(it, speed, wall) {
     const g = this.g;
-    g.audio.sfx('impact:' + it.def.snd, it.pos, Math.min(1, speed / 12));
-    g.noise(it.pos.x, it.pos.z, Math.min(9, 2 + speed * 0.6), 'clatter', it);
-    if (it.def.fragile && speed > 7.5 && it.thrower) {
+    const loud = Math.min(1, speed / 11);
+    g.audio.sfx('impact:' + it.def.snd, it.pos, loud);
+    if (it.def.splat && speed > 5) {
+      this.splat(it);
+      return;
+    }
+    if (it.def.fragile && speed > 7) {
       this.shatter(it);
       return;
     }
+    if (it.type === 'hive') {
+      g.releaseBees(it);
+      return;
+    }
+    g.noise(it.pos.x, it.pos.z, Math.min(9.5, 2.5 + speed * 0.7), 'clatter', it);
     if (speed > 5) g.particles.dust(it.pos.x, it.pos.y, it.pos.z, 4);
     g.events.emit('itemImpact', { item: it, speed, wall });
+  }
+
+  splat(it, silent) {
+    const g = this.g;
+    const c = it.def.splat;
+    g.particles.goo(it.pos.x, it.pos.y + 0.1, it.pos.z, 16, c);
+    g.audio.sfx('splat', it.pos, 1);
+    if (!silent) {
+      g.stains.add(it.pos.x, it.pos.y, it.pos.z, 0.34, c[0]);
+      g.noise(it.pos.x, it.pos.z, 6, 'clatter', it);
+    }
+    g.events.emit('splat', { item: it });
+    it.remove();
   }
 
   shatter(it) {
     const g = this.g;
     g.audio.sfx('shatter', it.pos, 1);
-    g.particles.burst(it.pos.x, it.pos.y + 0.1, it.pos.z, 14, ['#f2eee4', '#c8d7de', '#6f8f73'], 4, 0.06);
-    g.noise(it.pos.x, it.pos.z, 11, 'crash', it);
-    g.mischief('break', it.pos, { item: it, points: 120, label: 'Smashed!', owner: it.owner, loud: true });
+    g.particles.chunks(it.pos.x, it.pos.y + 0.15, it.pos.z, 9, it.def.shards || ['#eee7d8', '#c3d3d8', '#8fa58d'], 3.4, 0.09);
+    g.noise(it.pos.x, it.pos.z, 12, 'crash', it);
+    g.mischief('break', it.pos, { item: it, points: 90, label: 'Smashed!', owner: it.owner, loud: true });
     g.events.emit('shatter', { item: it });
+    if (it.owner) g.sufferById(it.owner, 'broke:' + it.type, 14, `Broke the ${it.name.toLowerCase()}`);
     it.remove();
   }
 
   enterWater(it, w) {
     const g = this.g;
     g.audio.sfx('splash', it.pos, it.heavy ? 1 : 0.7);
-    g.particles.splash(it.pos.x, 0.05, it.pos.z, it.heavy ? 22 : 12);
-    g.noise(it.pos.x, it.pos.z, 7, 'splash', it);
-    it.wet = 1;
-    const wasThrown = !!it.thrower;
-    g.events.emit('itemWater', { item: it, water: w, thrown: wasThrown });
-    if (it.owner || it.def.laundry) {
+    g.particles.splash(it.pos.x, 0.05, it.pos.z, it.heavy ? 26 : 14);
+    g.noise(it.pos.x, it.pos.z, 8, 'splash', it);
+    const thrown = !!it.thrower;
+    g.events.emit('itemWater', { item: it, water: w, thrown });
+    if (it.owner && it.touched) {
       g.mischief('splash', it.pos, { item: it, points: it.def.laundry ? 90 : 60, label: 'Splash!', owner: it.owner });
+      g.sufferById(it.owner, 'soaked:' + it.type, 14, `${it.name} went for a swim`);
     }
     it.thrower = null;
-    if (it.def.floats || w.type === 'onsen' || it.def.laundry || it.def.bucket || it.type === 'ball') {
+    if (it.type === 'hive') g.releaseBees(it);
+    if (it.state === 'gone') return;
+    if (it.def.floats || w.type === 'onsen' || it.def.laundry || it.def.bucket || it.def.hat || it.type === 'ball') {
       it.state = 'float';
-      it.vel.multiplyScalar(0.3);
+      it.vel.multiplyScalar(0.25);
       it.vel.y = 0;
     } else {
       it.state = 'sunk';
@@ -451,16 +534,11 @@ export class ItemManager {
     }
   }
 
-  onRest(it) {
-    this.g.events.emit('itemRest', { item: it });
-  }
-
-  // Player or NPC bumps into resting items.
+  // Feet scuffing loose things along.
   push(x, z, r, vx, vz, strength = 0.6) {
     for (const it of this.items) {
-      if (it.state !== 'rest' && it.state !== 'air') continue;
-      if (it.heavy) continue;
-      if (it.pos.y > 0.6) continue;
+      if ((it.state !== 'rest' && it.state !== 'air') || it.heavy || it.def.slip) continue;
+      if (it.pos.y > 0.6 || it.thrower) continue;
       const dx = it.pos.x - x;
       const dz = it.pos.z - z;
       const d = Math.hypot(dx, dz);
@@ -469,15 +547,22 @@ export class ItemManager {
       const nx = dx / d;
       const nz = dz / d;
       const sp = Math.hypot(vx, vz);
-      const kick = (sp * strength + 0.8) * (it.weight === 'medium' ? 0.55 : 1);
+      const kick = (sp * strength + 0.7) * (it.weight === 'medium' ? 0.55 : 1);
       it.pos.x = x + nx * rr;
       it.pos.z = z + nz * rr;
-      it.vel.x = nx * kick;
-      it.vel.z = nz * kick;
-      if (sp > 5 && it.light) it.vel.y = 1.5;
+      it.vel.set(nx * kick + vx * 0.3, sp > 3 ? rand(1, 2.2) : it.vel.y, nz * kick + vz * 0.3);
+      it.spin.set(rand(-5, 5), 0, rand(-5, 5));
       it.state = 'air';
       it.sleeping = false;
-      it.mesh.position.copy(it.pos);
+      if (sp > 3) g_kick(this.g, it);
     }
   }
 }
+
+function g_kick(g, it) {
+  if (g.time - (it.kickT || 0) < 0.25) return;
+  it.kickT = g.time;
+  g.audio.sfx('impact:' + it.def.snd, it.pos, 0.35);
+}
+
+export { ONE, m4 };

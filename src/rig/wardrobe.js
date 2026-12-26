@@ -161,6 +161,14 @@ export function buildHatMesh(kind) {
       }
       g.add(box(0.026, 0.006, 0.006, '#6b5a4a', { y: -0.088, z: 0.162 }));
       break;
+    case 'sunhat':
+      g.add(revolve([[0, 0.12], [0.1, 0.115], [0.135, 0.08], [0.146, 0.0], [0.25, -0.03], [0.255, -0.022], [0.15, 0.012]].reverse(), '#e8dcc2', { seg: 20, crease: 0.4 }));
+      g.add(cyl(0.148, 0.15, 0.03, '#8fb377', { y: 0.016 }));
+      break;
+    case 'sunbonnet':
+      g.add(sphere(0.166, '#f0e4d0', { y: -0.035, z: -0.035, sy: 0.9 }));
+      g.add(torus(0.17, 0.02, '#d9a8a4', { y: 0.0, z: 0.0, rx: Math.PI / 2 - 0.35 }));
+      break;
     case 'crown':
       g.add(cyl(0.12, 0.115, 0.06, '#e9bf4c', { y: 0.05 }));
       for (let i = 0; i < 6; i++) g.add(cone(0.026, 0.075, '#e9bf4c', { x: Math.cos((i / 6) * 6.283) * 0.1, y: 0.11, z: Math.sin((i / 6) * 6.283) * 0.1 }));
